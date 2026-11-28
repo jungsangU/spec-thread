@@ -1,0 +1,67 @@
+"""Local Team server commands."""
+import argparse
+from getpass import getpass
+from pathlib import Path
+
+from sqlalchemy.exc import IntegrityError
+import uvicorn
+
+from .api import create_app, create_user
+from .operations import copy_database
+from .publications import create_storage, write_transaction
+from .schema import ensure_schema, upgrade_database
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="specthread-team")
+    parser.add_argument("--database", required=True, type=Path)
+    commands = parser.add_subparsers(dest="command", required=True)
+    pm = commands.add_parser("create-pm")
+    pm.add_argument("username")
+    serve = commands.add_parser("serve")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8443)
+    serve.add_argument("--cert", required=True)
+    serve.add_argument("--key", required=True)
+    for command in ("backup", "restore", "update"):
+        copy = commands.add_parser(command)
+        copy.add_argument("path", type=Path)
+    args = parser.parse_args(argv)
+    if args.command == "update":
+        try:
+            copy_database(args.database, args.path)
+            candidate = create_storage(args.path)
+            try:
+                upgrade_database(candidate)
+            finally:
+                candidate.dispose()
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        return 0
+    if args.command in {"backup", "restore"}:
+        source, destination = (args.database, args.path) if args.command == "backup" else (args.path, args.database)
+        try:
+            copy_database(source, destination)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        return 0
+    if args.command == "serve":
+        uvicorn.run(create_app(args.database), host=args.host, port=args.port,
+                    ssl_certfile=args.cert, ssl_keyfile=args.key, access_log=False)
+        return 0
+    password = getpass("PM password: ")
+    if getpass("Repeat password: ") != password:
+        parser.error("Passwords do not match")
+    engine = create_storage(args.database)
+    try:
+        ensure_schema(engine)
+        with write_transaction(engine) as connection:
+            identifier = create_user(connection, args.username, password, pm=True)
+    except IntegrityError:
+        parser.error("A PM or the named user already exists")
+    except ValueError as error:
+        parser.error(str(error))
+    finally:
+        engine.dispose()
+    print(identifier)
+    return 0

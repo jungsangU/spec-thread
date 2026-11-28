@@ -1,0 +1,127 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from specthread_team.api import _install_accounts, create_app, create_user
+from specthread_team.publications import create_storage, initialize_storage, write_transaction
+from specthread_sync.cli import _package_payload, build_package
+
+
+class ApiTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        database = Path(directory.name) / "test.sqlite"
+        engine = create_storage(database)
+        self.addCleanup(engine.dispose)
+        initialize_storage(engine)
+        _install_accounts(engine)
+        with write_transaction(engine) as connection:
+            self.pm = create_user(connection, "pm", "pm-test-password", pm=True)
+        app = create_app(database)
+        self.admin = self.enterContext(TestClient(app, base_url="https://team.test"))
+        self.member = self.enterContext(TestClient(app, base_url="https://team.test"))
+        self.publisher = self.enterContext(TestClient(app, base_url="https://team.test"))
+        self.assertEqual(self.admin.post("/api/session", json={"username": "pm", "password": "pm-test-password"}).status_code, 200)
+        member = self.admin.post("/api/users", json={"username": "developer", "password": "developer-test-password"})
+        self.assertEqual(member.status_code, 201, member.text)
+        self.developer = member.json()["id"]
+        self.assertEqual(self.member.post("/api/session", json={
+            "username": "developer", "password": "developer-test-password",
+        }).status_code, 200)
+
+    def project(self):
+        identifier = str(uuid4())
+        url = f"/api/projects/{identifier}"
+        self.assertEqual(self.admin.put(url).status_code, 201)
+        return identifier, url
+
+    def token(self, project, publisher):
+        result = self.admin.put(f"{project}/publisher/{publisher}")
+        self.assertEqual(result.status_code, 200, result.text)
+        return {"Authorization": "Bearer " + result.json()["token"]}
+
+    def test_publisher_isolation_rotation_search_and_restoration(self):
+        project, url = self.project()
+        _, unrelated = self.project()
+        self.assertEqual(self.admin.put(f"{url}/members/{self.developer}").status_code, 201)
+        headers = self.token(url, self.developer)
+        self.assertEqual(self.publisher.get(unrelated + "/publication-state", headers=headers).status_code, 403)
+        self.assertEqual(self.member.get(unrelated + "/records?query=parser").status_code, 404)
+        identifier = str(uuid4())
+        work = str(uuid4())
+        snapshot = {"project_id": project, "records": [
+            {"kind": "project", "id": project, "content": {"project_id": project}},
+            {"kind": "feature", "id": identifier, "content": {
+                "id": identifier, "name": "정식설계 parser", "status": "active", "dependencies": [],
+            }},
+            {"kind": "work_item", "id": work, "content": {
+                "id": work, "status": "completed", "declared_features": [identifier], "actual_features": [identifier],
+                "validation": {"status": "passed", "gates": []},
+            }},
+        ]}
+        state = self.publisher.get(url + "/publication-state", headers=headers).json()
+        package = build_package(snapshot, state, None)
+        first = self.publisher.post(url + "/publications", headers=headers, json=package)
+        self.assertEqual(first.status_code, 201, first.text)
+        retry = self.publisher.post(url + "/publications", headers=headers, json=package)
+        self.assertEqual(first.json(), retry.json())
+        records = self.member.get(url + "/records", params={"query": "설계 parser"}).json()
+        self.assertEqual([row["id"] for row in records], [identifier])
+        unchanged = self.publisher.get(url + "/publication-state", headers=headers).json()
+        self.assertEqual(build_package(snapshot, unchanged, None)["changes"], [])
+        collaboration = url + "/collaboration/work_item/" + work
+        note = {"body": "PM private note", "kind": "note"}
+        self.assertEqual(self.admin.post(collaboration + "/comments", json=note).status_code, 201)
+        self.assertEqual(self.member.post(collaboration + "/comments", json=note).status_code, 403)
+        self.assertEqual(self.member.get(url + "/collaboration/search", params={"query": "private"}).json(), [])
+        self.assertEqual(len(self.admin.get(url + "/collaboration/search", params={"query": "private"}).json()), 1)
+        comment = self.admin.post(collaboration + "/comments", json={"body": "Result verified", "mentions": [self.developer]})
+        self.assertEqual(comment.status_code, 201, comment.text)
+        reply = self.member.post(collaboration + "/comments", json={"body": "Acknowledged", "parent": comment.json()["id"]})
+        self.assertEqual(reply.status_code, 201, reply.text)
+        self.assertEqual(len(self.member.get("/api/notifications").json()), 1)
+        entry = url + "/collaboration/comments/" + reply.json()["id"]
+        self.assertEqual(self.member.patch(entry, json={"body": "Edited reply"}).status_code, 200)
+        self.assertEqual(self.admin.delete(entry).status_code, 404)
+        self.assertEqual(self.member.put(collaboration + "/bookmark?active=true").status_code, 200)
+        self.assertTrue(self.member.get(collaboration).json()["bookmarked"])
+        self.assertFalse(self.admin.get(collaboration).json()["acknowledged"])
+        self.assertEqual(self.admin.post(url + "/collaboration/acknowledgements", json={"items": [work]}).status_code, 200)
+
+        request = {"head": None, "revision": first.json()["revision"]}
+        self.assertEqual(self.member.post(url + "/restorations", json=request).status_code, 403)
+        self.assertEqual(self.admin.post(url + "/restorations", json=request).status_code, 200)
+        self.assertEqual(self.member.get(url + "/records", params={"query": "설계 parser"}).json(), [])
+        member_entries = self.member.get(collaboration).json()
+        self.assertTrue(member_entries["withdrawn"])
+        self.assertEqual([entry["body"] for entry in member_entries["entries"]], ["Result verified", "Edited reply"])
+        admin_entries = self.admin.get(collaboration).json()
+        self.assertIn("PM private note", [entry["body"] for entry in admin_entries["entries"]])
+        replacement = self.token(url, self.pm)
+        self.assertEqual(self.publisher.get(url + "/publication-state", headers=headers).status_code, 403)
+        state = self.publisher.get(url + "/publication-state", headers=replacement).json()
+        self.assertEqual(state["records"], [])
+        republish = self.publisher.post(url + "/publications", headers=replacement,
+                                        json=build_package(snapshot, state, None))
+        self.assertEqual(republish.status_code, 201, republish.text)
+        self.assertEqual(self.admin.put(url + "/lifecycle", json={"state": "disconnected"}).status_code, 200)
+        self.assertEqual(self.publisher.get(url + "/publication-state", headers=replacement).status_code, 403)
+        self.assertTrue(self.admin.get(url + "/records").json())
+        self.assertEqual(self.admin.put(url + "/lifecycle", json={"state": "connected"}).status_code, 200)
+        self.assertTrue(self.admin.get(url + "/records").json())
+        self.assertEqual(self.admin.request("DELETE", url, json={"project_id": project}).status_code, 409)
+        self.assertEqual(self.admin.put(url + "/lifecycle", json={"state": "archived"}).status_code, 200)
+        self.assertEqual(self.admin.request("DELETE", url, json={"project_id": project}).status_code, 200)
+        self.assertEqual(self.member.get(url + "/records").status_code, 404)
+
+
+class SyncPayloadTest(unittest.TestCase):
+    def test_probable_credential_blocked_without_echo(self):
+        marker = "-----BEGIN PRIVATE KEY-----"
+        with self.assertRaisesRegex(ValueError, "probable credential") as error:
+            _package_payload({"message": marker})
+        self.assertNotIn(marker, str(error.exception))

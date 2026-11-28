@@ -1,0 +1,389 @@
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Collaboration } from "./collaboration";
+import { PublicationList } from "./publications";
+import { Notifications } from "./notifications";
+import { Button } from "./components/button";
+import { Settings } from "./settings";
+import "./style.css";
+
+type Project = { project_id: string; label: string | null; head: string | null; published_at: string | null };
+type Developer = { id: string; name: string; appearance?: number | null };
+type Work = {
+  id: string;
+  developer?: Developer;
+  started_at?: string;
+  completed_at?: string;
+  actual_features: string[];
+  development_context?: Record<string, string>;
+  validation: { status: string; gates: { id: string; status: string }[] };
+};
+type Publication = { publisher: string; published_at: string };
+type RecordRow = { kind: string; id: string; content: Record<string, unknown>; developer_account?: string; developer_appearance?: number | null; acknowledged?: boolean; publication?: Publication; project: Project };
+type WorkRow = Work & { project: Project; acknowledged?: boolean; publication?: Publication };
+type View = "Home" | "Dashboard" | "Projects" | "Developers" | "Publications" | "Settings" | "Search" | "알림";
+type Session = { id: string; is_pm: boolean; appearance: number | null };
+const names: Record<string, string> = {
+  background: "개발 배경", objective: "목적", requirements: "요구사항", constraints: "제약조건",
+  direction: "개발 방향", decisions: "설계 판단", changes: "변경 내용",
+  special_logic_changes: "특이 로직", outcome: "개발 결과", unresolved: "미해결 사항",
+};
+
+async function api<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json() as Promise<T>;
+}
+
+async function recordsFor(project: Project, query = "") {
+  const all: RecordRow[] = [];
+  let from = 0;
+  while (true) {
+    const rows = await api<Omit<RecordRow, "project">[]>(
+      `/api/projects/${project.project_id}/records?offset=${from}&query=${encodeURIComponent(query)}`,
+    );
+    all.push(...rows.map((row) => ({ ...row, project })));
+    if (rows.length < 100) return all;
+    from += rows.length;
+  }
+}
+
+function formatDate(value: string | null | undefined) {
+  return value ? new Intl.DateTimeFormat("ko", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "기록 없음";
+}
+
+function projectName(project: Project) {
+  return project.label || `프로젝트 ${project.project_id.slice(0, 8)}`;
+}
+
+function workRow(row: RecordRow): WorkRow {
+  const work = row.content as unknown as Work;
+  const developer = work.developer && { ...work.developer,
+    id: row.developer_account || `${row.project.project_id}:${work.developer.id}`, appearance: row.developer_appearance };
+  return { ...work, developer, project: row.project, acknowledged: row.acknowledged, publication: row.publication };
+}
+
+function workTitle(work: Work) {
+  return work.development_context?.objective || work.development_context?.outcome || `Work Item ${work.id.slice(0, 8)}`;
+}
+
+function completedSince(work: Work, date: Date) {
+  return work.completed_at !== undefined && new Date(work.completed_at).getTime() >= date.getTime();
+}
+
+function spriteIndex(id: string) {
+  let seed = 0;
+  for (const char of id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  return seed % 8;
+}
+
+function Avatar({ person }: { person: Developer }) {
+  const index = person.appearance ?? spriteIndex(person.id);
+  return <span aria-hidden="true" className="avatar" style={{ backgroundPosition: `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 50}%` }} />;
+}
+
+function WorkDetails({ work }: { work: WorkRow }) {
+  const [open, setOpen] = useState(false);
+  return <details className="work-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary><strong>{workTitle(work)}</strong><span>{work.developer?.name ?? "수행자 기록 없음"} · {formatDate(work.completed_at)}</span></summary>
+    <dl>
+      <div><dt>프로젝트</dt><dd>{projectName(work.project)}</dd></div>
+      <div><dt>개발 시작</dt><dd>{formatDate(work.started_at)}</dd></div>
+      {work.publication && <div><dt>발행</dt><dd>{work.publication.publisher} · {formatDate(work.publication.published_at)}</dd></div>}
+      {Object.entries(work.development_context ?? {}).map(([key, value]) =>
+        <div key={key}><dt>{names[key] ?? key}</dt><dd>{value}</dd></div>,
+      )}
+      <div><dt>공식 검증</dt><dd>{work.validation.status}{work.validation.gates.map((gate) => <span className="gate" key={gate.id}>{gate.id} · {gate.status}</span>)}</dd></div>
+    </dl>
+    {open && <Collaboration project={work.project.project_id} work={work.id} />}
+  </details>;
+}
+
+const seats = [[20, 34], [45, 34], [71, 34], [23, 76], [39, 84], [60, 79], [80, 84], [13, 86]];
+
+function App() {
+  const [session, setSession] = useState<Session>();
+  const signed = Boolean(session);
+  const [loginError, setLoginError] = useState("");
+  const [view, setView] = useState<View>("Home");
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [records, setRecords] = useState<RecordRow[]>([]);
+  const [matched, setMatched] = useState<RecordRow[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [developerFilter, setDeveloperFilter] = useState("");
+  const [featureFilter, setFeatureFilter] = useState("");
+  const [knowledgeFilter, setKnowledgeFilter] = useState("");
+  const [period, setPeriod] = useState("");
+  const [review, setReview] = useState("");
+  const [selectedWork, setSelectedWork] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+  const [celebrations, setCelebrations] = useState<string[]>([]);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    api<Session>("/api/session").then(setSession).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!signed) return;
+    let ignored = false;
+    let currentHeads: string | null = null;
+    let seen = new Set<string>();
+    async function refresh() {
+      try {
+        const next = await api<Project[]>("/api/projects");
+        const heads = JSON.stringify(next.map((project) => [project.project_id, project.head]));
+        if (ignored || heads === currentHeads) return;
+        const rows = (await Promise.all(next.map((project) => recordsFor(project)))).flat();
+        if (ignored) return;
+        const workKey = (row: RecordRow) => `${row.project.project_id}:${row.id}`;
+        const latest = new Set(rows.filter((row) => row.kind === "work_item").map(workKey));
+        if (currentHeads !== null) {
+          const changed = rows.filter((row) => row.kind === "work_item" && !seen.has(workKey(row)));
+          const people = changed.map((row) => workRow(row).developer?.id).filter((id): id is string => Boolean(id));
+          setCelebrations(people);
+        }
+        currentHeads = heads;
+        seen = latest;
+        setProjects(next);
+        setRecords(rows);
+        setError("");
+      } catch (reason) {
+        if (!ignored) {
+          if ((reason as Error).message === "401") setSession(undefined);
+          else setError("발행 기록을 불러올 수 없습니다.");
+        }
+      }
+    }
+    refresh();
+    const timer = window.setInterval(refresh, 12000);
+    return () => { ignored = true; clearInterval(timer); };
+  }, [signed, revision]);
+
+  useEffect(() => {
+    if (!celebrations.length) return;
+    const timer = setTimeout(() => setCelebrations([]), 4200);
+    return () => clearTimeout(timer);
+  }, [celebrations]);
+
+  const work = useMemo(() => records.filter((row) => row.kind === "work_item")
+    .map(workRow)
+    .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")), [records]);
+  const people = useMemo(() => {
+    const developers = new Map<string, Developer>();
+    for (const row of work) if (row.developer && !developers.has(row.developer.id)) developers.set(row.developer.id, row.developer);
+    return [...developers.values()];
+  }, [work]);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (today.getDay() + 6) % 7);
+  const month = new Date(today.getFullYear(), today.getMonth(), 1);
+  const since = period === "today" ? today : period === "week" ? monday : month;
+  const todayCount = work.filter((entry) => completedSince(entry, today)).length;
+  const person = people.find((entry) => entry.id === selected);
+  const personWork = work.filter((entry) => entry.developer?.id === selected);
+  const visibleWork = work.filter((row) =>
+    (!filter || row.project.project_id === filter) && (!developerFilter || row.developer?.id === developerFilter) &&
+    (!featureFilter || row.actual_features.includes(featureFilter)) && (!period || completedSince(row, since)) &&
+    (!review || Boolean(row.acknowledged) === (review === "checked")),
+  );
+  const keyFor = (row: WorkRow) => `${row.project.project_id}:${row.id}`;
+
+  async function acknowledgeSelected() {
+    const groups = new Map<string, string[]>();
+    for (const row of visibleWork.filter((entry) => selectedWork.includes(keyFor(entry)))) {
+      const ids = groups.get(row.project.project_id) ?? [];
+      groups.set(row.project.project_id, [...ids, row.id]);
+    }
+    const results = await Promise.allSettled([...groups].map(([project, items]) =>
+      api(`/api/projects/${project}/collaboration/acknowledgements`, { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) }),
+    ));
+    setSelectedWork([]);
+    setRevision((current) => current + 1);
+    if (results.some((result) => result.status === "rejected")) setError("일부 확인 기록을 저장할 수 없습니다.");
+  }
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      await api("/api/session", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) });
+      setSession(await api<Session>("/api/session"));
+      setLoginError("");
+    } catch {
+      setLoginError("아이디와 비밀번호를 확인해 주세요.");
+    }
+  }
+
+  async function logout() {
+    await api("/api/session", { method: "DELETE" });
+    setSession(undefined);
+    setProjects([]);
+    setRecords([]);
+    setMatched([]);
+    setSelected(null);
+  }
+
+  async function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!query.trim()) return;
+    setView("Search");
+    setFilter(""); setKnowledgeFilter(""); setFeatureFilter(""); setDeveloperFilter(""); setPeriod(""); setReview("");
+    setMatched([]);
+    try {
+      const term = query.trim();
+      setMatched((await Promise.all(projects.map(async (project) => {
+        const [official, collaboration] = await Promise.all([
+          recordsFor(project, term),
+          api<Omit<RecordRow, "project">[]>(`/api/projects/${project.project_id}/collaboration/search?query=${encodeURIComponent(term)}`),
+        ]);
+        return [...official, ...collaboration.map((row) => ({ ...row, project }))];
+      }))).flat());
+      setError("");
+    } catch { setError("검색 결과를 불러올 수 없습니다."); }
+  }
+
+  if (!signed) return <main className="login">
+    <form onSubmit={login}>
+      <h1>SpecThread Team</h1>
+      <label>아이디<input name="username" autoComplete="username" required /></label>
+      <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
+      <Button className="primary">로그인</Button>
+      {loginError && <p role="alert">{loginError}</p>}
+    </form>
+  </main>;
+
+  return <div className="layout">
+    <aside className="sidebar">
+      <button type="button" className="brand" onClick={() => { setView("Home"); setSelected(null); }}><span>▱</span> SpecThread Team</button>
+      <nav aria-label="주 메뉴">{(["Home", "Dashboard", "Projects", "Developers", "Publications", "Settings"] as const).map((page, index) =>
+        <button type="button" key={page} aria-current={view === page ? "page" : undefined} onClick={() => {
+          setView(page); setSelected(null); setFilter(""); setKnowledgeFilter(""); setFeatureFilter("");
+          setDeveloperFilter(""); setPeriod(""); setReview(""); setSelectedWork([]);
+        }}><span aria-hidden="true">{["⌂", "▦", "▤", "♧", "◈", "⚙"][index]}</span>{page}</button>,
+      )}</nav>
+      <button type="button" className="logout" onClick={() => void logout().catch(() => setError("로그아웃할 수 없습니다."))}>로그아웃</button>
+    </aside>
+    <main className="main">
+      <header className="top">
+        <div><p>SpecThread Team</p><h1>{view === "Home" ? "Living Team Office" : view}</h1></div>
+        <div className="top-actions"><form role="search" onSubmit={search}><input aria-label="통합 검색" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="발행 기록 검색" /><button aria-label="검색">⌕</button></form>
+          <Button type="button" variant="outline" onClick={() => setView("알림")}>알림</Button></div>
+      </header>
+      {error && <p role="alert" className="error">{error}</p>}
+      {view === "Home" && <div className="office-grid">
+        <section>
+          <div className="office" aria-label="발행 이력을 재현하는 사무실">
+            {people.slice(0, seats.length).map((developer, index) => {
+              const count = work.filter((entry) => entry.developer?.id === developer.id && completedSince(entry, today)).length;
+              return <button type="button" key={developer.id}
+                style={{ left: `${seats[index][0]}%`, top: `${seats[index][1]}%`, animationDelay: `-${index * 2}s` }}
+                onClick={() => setSelected(developer.id)}
+                data-activity={index < 3 ? "typing" : index === 3 ? "coffee" : index === 6 ? "rest" : "walking"}
+                className={`actor ${celebrations.includes(developer.id) ? "celebrate" : ""}`}>
+                <span className="label">{developer.name}<small>오늘 {count}건</small></span><Avatar person={developer} />
+                <span className="activity-effect" aria-hidden="true" />
+              </button>;
+            })}
+          </div>
+          <p className="caption">발행 이력 재현 · 최근 발행 {formatDate(projects[0]?.published_at)}</p>
+          {person && <section className="panel actor-detail" aria-label="개발자 요약">
+            <Avatar person={person} /><div><h2>{person.name}</h2><p>오늘 {personWork.filter((entry) => completedSince(entry, today)).length}건 · 이번 주 {personWork.filter((entry) => completedSince(entry, monday)).length}건</p>
+            <p>{[...new Set(personWork.map((entry) => projectName(entry.project)))].join(" · ")}</p></div>
+            <button type="button" onClick={() => setView("Developers")}>개발자 상세</button>
+          </section>}
+        </section>
+        <aside className="office-side">
+          <section className="metrics panel"><div><span>오늘 완료</span><strong>{todayCount}건</strong></div><div><span>참여 프로젝트</span><strong>{projects.length}개</strong></div></section>
+          <section className="panel recent">
+            <h2>최근 개발 결과</h2>
+            {work.slice(0, 5).map((entry) => <WorkDetails key={entry.id} work={entry} />)}
+            {!work.length && <p>발행된 완료 기록이 없습니다.</p>}
+            {!!work.length && <button type="button" onClick={() => setView("Dashboard")}>전체 개발 이력</button>}
+          </section>
+        </aside>
+      </div>}
+      {view === "Dashboard" && <section className="panel">
+        <div className="dashboard-filters"><label>프로젝트<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">전체</option>
+          {projects.map((project) => <option key={project.project_id} value={project.project_id}>{projectName(project)}</option>)}</select></label>
+          <label>개발자<select value={developerFilter} onChange={(event) => setDeveloperFilter(event.target.value)}><option value="">전체</option>
+            {people.map((developer) => <option key={developer.id} value={developer.id}>{developer.name}</option>)}</select></label>
+          <label>Feature<select value={featureFilter} onChange={(event) => setFeatureFilter(event.target.value)}><option value="">전체</option>
+            {records.filter((row) => row.kind === "feature").map((row) => <option key={`${row.project.project_id}:${row.id}`} value={row.id}>{String(row.content.name)}</option>)}</select></label>
+          <label>완료 기간<select value={period} onChange={(event) => setPeriod(event.target.value)}><option value="">전체</option><option value="today">오늘</option><option value="week">이번 주</option><option value="month">이번 달</option></select></label>
+          <label>PM 확인<select value={review} onChange={(event) => setReview(event.target.value)}><option value="">전체</option><option value="checked">확인 완료</option><option value="pending">미확인</option></select></label>
+          {session?.is_pm && <button type="button" disabled={!visibleWork.some((row) => selectedWork.includes(keyFor(row)))} onClick={() => void acknowledgeSelected()}>선택한 작업 확인</button>}
+        </div>
+        {visibleWork.map((entry) => <div key={keyFor(entry)} className="dashboard-item">
+          {session?.is_pm && !entry.acknowledged && <input type="checkbox" aria-label={`${workTitle(entry)} 확인 선택`}
+            checked={selectedWork.includes(keyFor(entry))} onChange={(event) => setSelectedWork((selected) => event.target.checked
+              ? [...selected, keyFor(entry)] : selected.filter((key) => key !== keyFor(entry)))} />}
+          <WorkDetails work={entry} />
+        </div>)}
+        {!visibleWork.length && <p>조건에 맞는 발행 기록이 없습니다.</p>}
+      </section>}
+      {view === "Projects" && <section className="panel">
+        {!projects.length && <p>접근 가능한 프로젝트가 없습니다.</p>}
+        {projects.filter((project) => !filter || project.project_id === filter).map((project) => <details className="work-details" key={project.project_id} open={filter === project.project_id || undefined}>
+          <summary><strong>{projectName(project)}</strong><span>{formatDate(project.published_at)}</span></summary>
+          <h3>Feature</h3><ul>{records.filter((row) => row.project.project_id === project.project_id && row.kind === "feature")
+            .map((row) => <li key={row.id}><details className="work-details">
+              <summary>{String(row.content.name)} · {String(row.content.status)}</summary>
+              <ul>{((row.content.requirements ?? []) as { id: string; text: string }[])
+                .map((requirement) => <li key={requirement.id}><strong>{requirement.id}</strong> {requirement.text}</li>)}</ul>
+            </details></li>)}</ul>
+          <h3>Work Items</h3>{work.filter((entry) => entry.project.project_id === project.project_id).map((entry) => <WorkDetails key={entry.id} work={entry} />)}
+          {(["special_logic", "decision"] as const).map((kind) => {
+            const items = records.filter((row) => row.project.project_id === project.project_id && row.kind === kind);
+            return items.length > 0 && <div key={kind}><h3>{kind === "special_logic" ? "현재 특이 로직" : "공식 설계 판단"}</h3><ul>
+              {items.map((row) => <li key={row.id}><strong>{String(row.content.key)}</strong> {String(row.content.text)}</li>)}
+            </ul></div>;
+          })}
+        </details>)}
+      </section>}
+      {view === "Developers" && <section className="panel developer-list">
+        {!people.length && <p>발행된 개발자 기록이 없습니다.</p>}
+        <div className="person-buttons">{people.map((entry) => <button key={entry.id} aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}><Avatar person={entry} />{entry.name}</button>)}</div>
+        {person && <><h2>{person.name}</h2><div className="dashboard-filters">
+          <label>프로젝트<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">전체</option>
+            {projects.map((project) => <option key={project.project_id} value={project.project_id}>{projectName(project)}</option>)}</select></label>
+          <label>완료 기간<select value={period} onChange={(event) => setPeriod(event.target.value)}><option value="">전체</option><option value="today">오늘</option><option value="week">이번 주</option><option value="month">이번 달</option></select></label>
+        </div>{personWork.filter((row) => (!filter || row.project.project_id === filter) && (!period || completedSince(row, since)))
+          .map((entry) => <WorkDetails key={keyFor(entry)} work={entry} />)}</>}
+      </section>}
+      {view === "Publications" && <div className="settings-grid">
+        {!projects.length && <p>접근 가능한 프로젝트가 없습니다.</p>}
+        {projects.map((project) => <PublicationList key={project.project_id} project={project.project_id}
+          name={projectName(project)} pm={Boolean(session?.is_pm)} refresh={() => setRevision((current) => current + 1)} />)}
+      </div>}
+      {view === "Settings" && <Settings projects={projects} pm={Boolean(session?.is_pm)} appearance={session?.appearance ?? null}
+        refresh={() => { setRevision((current) => current + 1); void api<Session>("/api/session").then(setSession).catch(() => {}); }} />}
+      {view === "알림" && <Notifications />}
+      {view === "Search" && <section className="panel">
+        <div className="dashboard-filters">
+          <label>프로젝트<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">전체</option>
+            {projects.map((project) => <option key={project.project_id} value={project.project_id}>{projectName(project)}</option>)}</select></label>
+          <label>개발 지식<select value={knowledgeFilter} onChange={(event) => setKnowledgeFilter(event.target.value)}><option value="">전체</option>
+            <option value="current">현재 정보</option><option value="work_item">Work Item 이력</option><option value="feature">Feature</option>
+            <option value="decision">설계 결정</option><option value="special_logic">특이 로직</option><option value="collaboration">협업</option></select></label>
+        </div>
+        {!matched.length && <p>일치하는 기록이 없습니다.</p>}
+        {matched.filter((row) => (!filter || row.project.project_id === filter) && (!knowledgeFilter ||
+          (knowledgeFilter === "current" ? row.kind !== "work_item" : row.kind === knowledgeFilter))).map((row) => row.kind === "work_item"
+          ? <WorkDetails key={row.id} work={workRow(row)} />
+          : row.kind === "collaboration" && row.content.target_kind === "work_item" ? <details key={row.id} className="work-details">
+            <summary>{String(row.content.body)}</summary><Collaboration project={row.project.project_id} work={String(row.content.target_id)} />
+          </details>
+          : <p key={row.id}><button onClick={() => { setFilter(row.project.project_id); setView("Projects"); }}>
+            {String(row.content.name ?? row.content.text ?? projectName(row.project))}</button></p>)}
+      </section>}
+    </main>
+  </div>;
+}
+
+createRoot(document.getElementById("app")!).render(<App />);
