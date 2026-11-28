@@ -11,7 +11,7 @@ from unittest.mock import patch
 from sdd_core import __version__
 from sdd_core.baseline import scaffold
 from sdd_core.cli import main
-from sdd_core.version_sync import PROJECT, digest, install_skills, skill_path
+from sdd_core.version_sync import PROJECT, bundle, digest, install_skills, plan_sync, skill_path
 
 A = "01951d7f-b507-7200-8000-000000000001"
 B = "01951d7f-b507-7200-8000-000000000002"
@@ -71,6 +71,23 @@ class VersionSyncTest(unittest.TestCase):
         self.assertEqual(self.cli("version-check", "--agent", "codex")[0], 1)
         self.write(skill_path("claude", "sdd-init"), "changed")
         self.assertEqual(self.cli("version-check", "--agent", "claude")[0], 1)
+
+    def test_pre_team_develop_skill_can_update_but_local_edits_block(self):
+        install_skills(self.root, "codex")
+        scaffold(self.root)
+        path = skill_path("codex", "sdd-develop")
+        historical = b"pre-Team bundled skill"
+        historical_digest = "70e5534b2ea1f121819832fefd98292eb71b3c92856d161517d40f13b02d085c"
+        config = {"agent": "codex", "quality": [{"features": [], "paths": [".specify/baseline/features.yaml"],
+                                                 "command": [sys.executable, "-c", "pass"]}]}
+        (self.root / path).write_bytes(historical)
+        with patch("sdd_core.version_sync.digest", side_effect=lambda data: historical_digest if data == historical else digest(data)):
+            _, outputs, _ = plan_sync(self.root, config)
+        self.assertEqual(outputs[path], bundle()["sdd-develop"])
+
+        (self.root / path).write_bytes(historical + b"\nlocal edit")
+        with self.assertRaisesRegex(ValueError, "사용자 수정 또는 출처 미확인 Skill"):
+            plan_sync(self.root, config)
 
     def test_plan_is_read_only_and_approval_binds_input(self):
         filename = self.fixture([([], "pass")])
