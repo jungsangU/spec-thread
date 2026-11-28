@@ -47,6 +47,7 @@ LEGACY_HASHES = {
         "73f439156645c2ee0b36f703b58256653e00634f6a7e145dc13d3fee4fa7b3bc",
         # Bundled sdd-develop from Core 0.6.0 before Team development context.
         "70e5534b2ea1f121819832fefd98292eb71b3c92856d161517d40f13b02d085c",
+        "4dacdeba1eaacdfd8e3a06a240b3d78d664a2d6926246944bcee2ec3bbfec8df",
     },
     "sdd-sync": {
         "9e1ec8a78aee383badc524307d0cd8e2b14e7397442065aae6e2dc5c493785ae",

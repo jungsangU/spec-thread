@@ -17,7 +17,7 @@ from .gates import (execute_gate, gate_status, prepare_gate_plan, register_gates
 from .lifecycle import prepare_retirement, retire
 from .discovery import assess_discovery
 from .version_sync import apply_sync, digest, install_skills, json_bytes, plan_sync, require_project
-from .work_items import check_findings, expand_scope, read_plan, set_developer_profile, update
+from .work_items import check_findings, developer_profile, expand_scope, read_plan, set_developer_profile, update
 from . import reconciliation, revalidation, verification
 
 
@@ -116,6 +116,7 @@ def main(argv=None):
     developer = commands.add_parser("developer-profile", help="Set the local developer profile")
     developer.add_argument("id", help="Developer UUID")
     developer.add_argument("name", help="Developer display name")
+    commands.add_parser("developer-profile-status", help="Display the current local developer profile")
     discovery = commands.add_parser("discovery-gate")
     discovery.add_argument("plan", type=Path)
     discovery.add_argument("--issue-id", action="store_true")
@@ -125,6 +126,7 @@ def main(argv=None):
     start.add_argument("features", nargs="*")
     start.add_argument("--discovery",action="store_true")
     start.add_argument("--related", action="append", default=[])
+    start.add_argument("--context", type=Path, help="Record the original request context as JSON")
     transition = commands.add_parser("transition")
     transition.add_argument("id")
     transition.add_argument("status", choices=["in_progress", "suspended", "failed"])
@@ -269,6 +271,8 @@ def main(argv=None):
         elif args.command == "developer-profile":
             require_project(root)
             print(json.dumps(set_developer_profile(root, args.id, args.name), ensure_ascii=False))
+        elif args.command == "developer-profile-status":
+            print(json.dumps(developer_profile(root), ensure_ascii=False))
         elif args.command == "discovery-gate":
             if args.issue_id:
                 require_project(root)
@@ -286,12 +290,13 @@ def main(argv=None):
         elif args.command == "start":
             require_project(root, scope=args.features)
             identifier = str(uuid7())
+            context = read_plan(args.context) if args.context else None
             if args.discovery:
                 if args.features:raise ValueError('--discovery는 확정 Feature 없이 시작합니다')
-                workspaces.start_discovery(root,identifier)
+                workspaces.start_discovery(root,identifier,request_context=context)
             else:
                 develop_check(root, args.features)
-                update(root, identifier, "pending", args.features, related=args.related)
+                update(root, identifier, "pending", args.features, related=args.related, request_context=context)
             if workspaces.config(root)['mode']=='isolated':
                 workspace=workspaces.create(root,identifier)
                 print(json.dumps({'work_item':identifier,'workspace':workspace['workspace'],'entry':'blocked until workspace enter proof'}))

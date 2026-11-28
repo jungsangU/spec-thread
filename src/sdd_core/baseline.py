@@ -229,6 +229,13 @@ def validate_work_item(root, item, feature_ids, work_ids):
     if status not in {"pending", "in_progress", "suspended", "completed", "failed"}:
         raise ValueError(f"알 수 없는 Work Item 상태: {status}")
 
+    if "request_context" in item:
+        context = mapping(item["request_context"], "request_context")
+        for name, value in context.items():
+            if name not in {"background", "objective", "requirements", "constraints"}:
+                raise ValueError(f"알 수 없는 시작 맥락 항목: {name}")
+            nonempty(value, f"request_context.{name}")
+
     if "development_context" in item:
         context = mapping(item["development_context"], "development_context")
         for name, text in context.items():

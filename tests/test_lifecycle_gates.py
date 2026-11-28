@@ -71,9 +71,9 @@ class LifecycleGateTest(unittest.TestCase):
         result = self.cli("analysis-record", self.plan("analysis.json", self.analysis))
         self.assertEqual(result[0], 0, result[2])
 
-    def start(self):
+    def start(self, *options):
         self.analyze()
-        result = self.cli("start", A)
+        result = self.cli("start", A, *options)
         self.assertEqual(result[0], 0, result[2])
         identifier = result[1].strip()
         from verification_fixture import prepare

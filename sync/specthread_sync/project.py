@@ -9,7 +9,7 @@ import subprocess
 import sys
 from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from .cli import _opener, _save_pending, main as publish
 
@@ -44,13 +44,31 @@ def main(argv=None, *, root=None):
     setup.add_argument("--team", default="http://127.0.0.1:8443")
     setup.add_argument("--ca", type=Path)
     commands.add_parser("publish").add_argument("-m", "--message")
+    commands.add_parser("profile").add_argument("--name")
     args = parser.parse_args(argv)
     try:
         root = (root or Path.cwd()).resolve(strict=True)
         runner = root / ".specify/sdd-core"
-        result = subprocess.run([sys.executable, str(runner), "--root", str(root), "project-id"],
-                                check=True, capture_output=True, text=True)
-        project_id = str(UUID(result.stdout.strip()))
+
+        def core(*values):
+            return subprocess.run([sys.executable, str(runner), "--root", str(root), *values],
+                                  check=True, capture_output=True, text=True).stdout.strip()
+
+        if args.action in {"profile", "connect"}:
+            profile = json.loads(core("developer-profile-status"))
+            if args.action == "profile" and profile and args.name is None:
+                print(f"{profile['name']} · {profile['id']}")
+                return 0
+            if profile is None or args.action == "profile":
+                name = (args.name if args.action == "profile" and args.name is not None
+                        else input("개발자 닉네임 [Enter: 건너뛰기]: ")).strip()
+                if name:
+                    identifier = profile["id"] if profile else str(uuid4())
+                    saved = json.loads(core("developer-profile", identifier, name))
+                    print(f"{saved['name']} · {saved['id']}")
+            if args.action == "profile":
+                return 0
+        project_id = str(UUID(core("project-id")))
         cache = Path(os.environ.get("SPEC_THREAD_CACHE", Path.home() / ".cache/spec-thread")).expanduser()
         storage = (cache / "team-connections").resolve()
         if storage.is_relative_to(root):

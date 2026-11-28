@@ -693,7 +693,7 @@ def guard(root, operation, identifier=None):
             if item and item.get('kind')=='reconciliation' and operation in ('transition','gates','gate-run','gate-refresh','stage-check','complete'):
                 return
     if config(root)['mode']=='isolated' and not active(root) and operation in ('analysis-record','feature-register','baseline-write','source-map','scaffold','project-id','developer-profile'):return
-    if config(root)['mode']=='isolated' and operation not in ('start','mode','workspace','status','validate','version-check','preflight','develop-check','fingerprint','office-approval','uuid'):
+    if config(root)['mode']=='isolated' and operation not in ('start','mode','workspace','status','validate','version-check','preflight','develop-check','fingerprint','office-approval','uuid','developer-profile-status'):
         raise ValueError('Isolated Mode 원본 직접 개발을 차단합니다. 등록 Workspace를 사용하세요')
 
 
@@ -833,8 +833,8 @@ def cleanup(root,confirm=None):
         return {'status':'cleaned','paths':candidates}
 
 
-def start_discovery(root,identifier):
-    from .baseline import validate
+def start_discovery(root,identifier, *, request_context=None):
+    from .baseline import validate, validate_work_item
     from .records import read_document,write_document
     from .work_items import capture_developer
     with project_lock(root):
@@ -845,6 +845,9 @@ def start_discovery(root,identifier):
         item={'id':identifier,'status':'pending','declared_features':[],
               'actual_features':[],'related_work_items':[],'discovery_pending':True}
         capture_developer(root,item)
+        if request_context:
+            item['request_context'] = request_context
+        validate_work_item(root, item, set(), set())
         document['work_items'].append(item)
         write_document(root,'work-items.yaml',document)
 

@@ -61,7 +61,7 @@ def check_findings(findings):
 
 
 @metadata_transaction
-def update(root, identifier, status, payload=None, *, related=None):
+def update(root, identifier, status, payload=None, *, related=None, request_context=None):
     validate(root)
     records = read_records(root, FILENAME, "work_items")
     features = read_records(root, "features.yaml", "features")
@@ -91,6 +91,8 @@ def update(root, identifier, status, payload=None, *, related=None):
         current = {"id": identifier, "declared_features": payload, "actual_features": []}
         current["related_work_items"] = related
         capture_developer(root, current)
+        if request_context:
+            current["request_context"] = request_context
         records.append(current)
     elif status == "completed":
         from .gates import require_gates

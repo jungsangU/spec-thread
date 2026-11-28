@@ -157,7 +157,7 @@ def _validate_record(project, kind, identifier, content):
             _text(requirement["text"])
         return
     _validate_fields(content, {"id", "status", "declared_features", "actual_features", "validation"},
-                     {"started_at", "completed_at", "developer", "development_context"})
+                     {"started_at", "completed_at", "developer", "request_context", "development_context"})
     if content["status"] != "completed":
         raise ValueError("Only completed Work Items can be published")
     for name in ("declared_features", "actual_features"):
@@ -177,6 +177,10 @@ def _validate_record(project, kind, identifier, content):
     if "development_context" in content:
         _validate_fields(content["development_context"], set(), CONTEXT_FIELDS)
         for value in content["development_context"].values():
+            _text(value)
+    if "request_context" in content:
+        _validate_fields(content["request_context"], set(), {"background", "objective", "requirements", "constraints"})
+        for value in content["request_context"].values():
             _text(value)
     result = content["validation"]
     _validate_fields(result, {"status", "gates"})

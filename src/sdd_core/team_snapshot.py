@@ -52,7 +52,7 @@ def _records(root):
             continue
         content = {name: item[name] for name in (
             "id", "status", "declared_features", "actual_features", "started_at", "completed_at",
-            "development_context",
+            "request_context", "development_context",
         ) if name in item}
         if "developer" in item:
             content["developer"] = {name: item["developer"][name] for name in ("id", "name")}

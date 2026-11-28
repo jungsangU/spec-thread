@@ -12,7 +12,6 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
-from uuid import uuid4
 
 import httpx
 import uvicorn
@@ -32,9 +31,15 @@ def main():
     try:
         fixture.write("specs/a/spec.md", "# a\n[Shared](../../basis.md)\n\n- **FR-001**: 공식 요구사항 확인\n- **SL-001**: 재시도 규칙을 유지\n")
         fixture.write(".specify/baseline/decisions.md", "# 주요 결정\n\n- **D-001**: 중앙 저장소를 분리\n")
-        developer = str(uuid4())
-        assert fixture.cli("developer-profile", developer, "한별")[0] == 0
-        work = fixture.start()
+        generate = runpy.run_path(str(REPOSITORY / "specthread"))["app_launcher_bytes"]
+        launcher = fixture.root / "specthread"
+        launcher.write_bytes(generate(Path(sys.executable)))
+        launcher.chmod(0o755)
+        assert fixture.cli("developer-profile-status")[1].strip() == "null"
+        subprocess.run([str(launcher), "profile", "--name", "한별"], check=True, capture_output=True)
+        developer = json.loads(fixture.cli("developer-profile-status")[1])["id"]
+        request_context = fixture.plan("request.json", {"objective": "발행 검증 parser", "requirements": "FR-001: 요청 당시 요구사항"})
+        work = fixture.start("--context", request_context)
         fixture.define(work, [fixture.command_gate()])
         assert fixture.cli("transition", work, "in_progress")[0] == 0
         assert fixture.cli("gate-run", work, "project-tests")[0] == 0
@@ -42,7 +47,7 @@ def main():
             "actual_features": [A],
             "findings": [{"assessment": "SAFE", "evidence": "basis.md"}],
             "evidence": [{"ref": "test-result.txt"}],
-            "development_context": {"objective": "발행 검증 parser", "outcome": "테스트 통과"},
+            "development_context": {"direction": "검증된 레코드를 별도로 해석", "outcome": "테스트 통과"},
         })
         assert fixture.cli("complete", work, completion)[0] == 0
         status, output, error = fixture.cli("project-id")
@@ -92,10 +97,7 @@ def exercise_server(project_root, project, work, developer):
                     client.post("/api/session", json={"username": "pm", "password": "temporary-test-password"}).raise_for_status()
                     child_env = {**os.environ, "SPEC_THREAD_CACHE": str(root / "client-cache")}
                     if local_http:
-                        generate = runpy.run_path(str(REPOSITORY / "specthread"))["app_launcher_bytes"]
                         launcher = project_root / "specthread"
-                        launcher.write_bytes(generate(Path(sys.executable)))
-                        launcher.chmod(0o755)
                         connected = subprocess.run([str(launcher), "connect", "--team", url], input="\ntemporary-test-password\n",
                                                    capture_output=True, text=True, timeout=20, env=child_env, cwd=project_root)
                         assert connected.returncode == 0, connected.stderr
@@ -121,6 +123,8 @@ def exercise_server(project_root, project, work, developer):
                     assert [row["id"] for row in rows] == [work], rows
                     record = rows[0]["content"]
                     assert record["developer"]["id"] == developer
+                    assert record["request_context"]["requirements"] == "FR-001: 요청 당시 요구사항"
+                    assert record["development_context"]["direction"] == "검증된 레코드를 별도로 해석"
                     assert rows[0]["publication"]["publisher"] == "pm"
                     assert record["validation"]["status"] == "passed"
                     assert not {"gate_results", "command", "evidence"} & record.keys()

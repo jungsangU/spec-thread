@@ -37,7 +37,9 @@ stateDiagram-v2
 
 ## Team 발행에 사용되는 로컬 기록
 
-Work Item을 생성할 때 원본 프로젝트에 개발자 프로필이 설정되어 있으면 당시 수행자 UUID와 표시 이름을 기록한다. 최초 개발 진입과 완료 시각은 Core가 기록한다. Codex와 Claude Code의 `sdd-develop`은 기존 공식 기록만으로 당시 판단이나 변경 이유를 알기 어려울 때 완료 계획에 `development_context`를 덧붙일 수 있다. Direct는 `complete` 계획에, Isolated는 원본 통합 계획의 `completion`에 둔다. 저장 필드와 기존 프로젝트 호환 범위는 [Baseline 데이터 모델](01-artifact-model.md)을 따른다.
+Codex와 Claude Code의 `sdd-develop`은 세션에서 처음 새 Work Item을 만들기 전 원본 프로젝트의 개발자 프로필을 확인한다. 프로필이 비어 있으면 닉네임을 한 번 묻고 생략할 수 있다. Work Item 생성 시 설정된 UUID와 표시 이름을 기록하며, 최초 개발 진입과 완료 시각도 Core가 기록한다.
+
+작업을 시작할 때 `start --context`로 요청 배경·목적·요건·제약을 남긴다. 완료 계획의 `development_context`에는 실제 구현 방식과 결과를 남긴다. Direct는 `complete` 계획에, Isolated는 원본 통합 계획의 `completion`에 둔다. 저장 필드와 기존 프로젝트 호환 범위는 [Baseline 데이터 모델](01-artifact-model.md)을 따른다.
 
 Team 등록이나 발행 여부와 관계없이 기존 로컬 Gate와 완료 조건을 적용한다. 완료 후 공식 기록을 중앙에 전송하는 절차는 [Team 및 Sync](team.md)를 따른다.
 
