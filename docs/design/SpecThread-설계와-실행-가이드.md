@@ -9,6 +9,7 @@
 | install/update로 설치·업데이트 | [설치 매뉴얼](../SpecThread-설치-매뉴얼.md) · [에이전트 호출](07-agent-runtime.md) | 공식 설치와 네이티브 Skill |
 | 프로젝트 분석·Feature 확정 | [초기 분석과 Discovery](03-analysis-standard.md) | 요구·기존 시스템 → Discovery·공식 자료·Baseline |
 | 개발 요청과 완료 | [Work Item 개발](04-artifact-lifecycle.md) | 요청·Feature → 코드·테스트·작업 이력 |
+| 로컬 프로젝트·수행자 정보와 개발 맥락 기록 | [Baseline 데이터 모델](01-artifact-model.md) · [Work Item 개발](04-artifact-lifecycle.md) | 프로젝트 UUID·선택 프로필·시각·완료 기록 |
 | 직접 수정한 코드 정합화 | [외부 변경 Sync](reconciliation.md) | 비교 근거·변경·승인 → 정합화·검증 결과 |
 | Team 수동 발행 설계 확인 | [Team 및 Sync](team.md) | 완료 기록 → 중앙 개발 지식과 협업 |
 | Core 교체 후 버전 정렬 | [버전 동기화](version-sync.md) | 로컬 버전·승인 계획 → 메타데이터·Gate |

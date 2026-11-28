@@ -4,6 +4,8 @@
 
 **설치는 `install`, 업데이트는 `update` 하나로 처리합니다.** Spec Kit 설치·프로젝트 연동, SpecThread Skill, 버전 동기화와 설치 검사를 내부에서 이어서 실행합니다. JSON 계획이나 승인 해시를 복사할 필요가 없습니다.
 
+이 가이드는 앱 프로젝트에서 사용하는 SpecThread 설치에 해당합니다. [Team 협업 설치와 실행](../team/README.md)은 별도 명령으로 진행합니다.
+
 ## 시작 전에
 
 - 사용할 Codex 또는 Claude Code를 준비하고 로그인합니다. AI 앱의 설치·로그인은 사용자가 합니다. 터미널용 Codex CLI가 없어도 Codex 프로젝트 Skill을 설치할 수 있습니다.

@@ -37,3 +37,5 @@ Dashboard는 발행된 개발 맥락과 명시적 PM 확인을, Projects는 현�
 Team은 FastAPI, React·TypeScript, SQLite WAL, SQLAlchemy, Alembic, SQLite FTS5를 사용한다. Vite 빌드 산출물은 Team에 포함한다. 직접 설치와 Docker, 외부망 없는 설치 자료를 제공한다. 실행 중 백업은 SQLite의 온라인 백업 API를 사용하고, 설정과 인증에 필요한 영속 데이터도 복구 대상에 포함한다. Publication 취소와 서버 전체 복구는 별도 작업이다.
 
 [Team 설치와 운영](../../team/README.md) · [Sync 발행 CLI 및 스킬](../../sync/README.md)
+
+기본 로컬 경로는 `python3 specthread-team install`과 `python3 specthread-team start`다. 기존 SpecThread 설치와 독립적으로 전용 환경과 화면을 준비한다. 기본 서버는 루프백 HTTPS로 시작한다. `start --http`와 `publish --http`는 같은 PC의 `127.0.0.1`에서 인증서 없이 사용할 수 있다. 공유 서버는 호스트와 HTTPS 인증서를 명시해 시작한다. Docker는 선택 경로다.

@@ -35,6 +35,12 @@ stateDiagram-v2
 6. 범위 확정, 관련 공식 단계 완료, 주요 코드·계약 변경과 최종 검증의 단계 경계에서 Baseline·Source Map을 갱신한다. 구조 갱신 실패 시 현재 코드·공식 산출물을 보존하고 완료를 보류한다.
 7. 검증 진입에는 `stage-check ID verify`, 완료 직전에는 `stage-check ID complete`를 사용한다. [필수 Gate·증거 계약](06-verification.md)과 Baseline 갱신을 만족하면 최종 결과를 저장하고 `completed`로 전환한다. 사용자 Git 반영은 [별도 운영 단계](08-git-integration.md)다.
 
+## Team 발행에 사용되는 로컬 기록
+
+Work Item을 생성할 때 원본 프로젝트에 개발자 프로필이 설정되어 있으면 당시 수행자 UUID와 표시 이름을 기록한다. 최초 개발 진입과 완료 시각은 Core가 기록한다. Codex와 Claude Code의 `sdd-develop`은 기존 공식 기록만으로 당시 판단이나 변경 이유를 알기 어려울 때 완료 계획에 `development_context`를 덧붙일 수 있다. Direct는 `complete` 계획에, Isolated는 원본 통합 계획의 `completion`에 둔다. 저장 필드와 기존 프로젝트 호환 범위는 [Baseline 데이터 모델](01-artifact-model.md)을 따른다.
+
+Team 등록이나 발행 여부와 관계없이 기존 로컬 Gate와 완료 조건을 적용한다. 완료 후 공식 기록을 중앙에 전송하는 절차는 [Team 및 Sync](team.md)를 따른다.
+
 ## 중단 후 재개
 
 실제 파일과 작업 범위를 대조하고 일치하면 재개한다. 독립 변경은 보존하고 같은 영역의 충돌과 출처가 불명확한 변경은 사용자 판단을 받는다. 누락된 공식 산출물은 해당 공식 절차로 복구한다. 현재 입력·정의·증거에 대한 Gate 유효성을 다시 확인한다.

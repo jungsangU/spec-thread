@@ -21,8 +21,9 @@ def main(argv=None):
     serve = commands.add_parser("serve")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8443)
-    serve.add_argument("--cert", required=True)
-    serve.add_argument("--key", required=True)
+    serve.add_argument("--cert")
+    serve.add_argument("--key")
+    serve.add_argument("--http", action="store_true", help="Use HTTP on 127.0.0.1 only")
     for command in ("backup", "restore", "update"):
         copy = commands.add_parser(command)
         copy.add_argument("path", type=Path)
@@ -46,8 +47,12 @@ def main(argv=None):
             parser.error(str(error))
         return 0
     if args.command == "serve":
-        uvicorn.run(create_app(args.database), host=args.host, port=args.port,
-                    ssl_certfile=args.cert, ssl_keyfile=args.key, access_log=False)
+        if args.http and (args.host != "127.0.0.1" or args.cert or args.key):
+            serve.error("--http requires 127.0.0.1 and does not accept TLS options")
+        if not args.http and not (args.cert and args.key):
+            serve.error("HTTPS requires --cert and --key")
+        uvicorn.run(create_app(args.database, local_http=args.http), host=args.host, port=args.port,
+                    ssl_certfile=args.cert, ssl_keyfile=args.key, access_log=False, proxy_headers=not args.http)
         return 0
     password = getpass("PM password: ")
     if getpass("Repeat password: ") != password:

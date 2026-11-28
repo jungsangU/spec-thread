@@ -2,9 +2,44 @@
 
 Team은 프로젝트별 공식 발행 이력을 HTTPS로 조회하는 독립 서버입니다. 공식 기록은 원본 프로젝트에서 [Sync](../sync/README.md)로 발행합니다. 자세한 계약과 검증 범위는 [Team 설계](../docs/design/team.md)를 확인하세요.
 
-## 직접 설치
+## 로컬 설치와 실행
 
-저장소 루트에서 Node.js 22 이상으로 화면을 빌드하고 Python 3.11 이상인 별도 환경에 설치합니다. 설치된 서버는 Node.js를 실행하지 않습니다.
+배포 폴더에서 Python 3.11 이상, Node.js 22.12 이상과 npm을 준비한 뒤 실행합니다.
+
+```sh
+python3 specthread-team install
+python3 specthread-team start
+```
+
+설치 명령이 화면 빌드와 전용 Python 환경, Team·Sync 패키지를 준비합니다. 기본 HTTPS 실행은 OpenSSL로 로컬 인증서를 준비합니다. 시작 명령은 첫 실행에만 PM 계정 `pm`의 비밀번호를 묻습니다. [https://localhost:8443](https://localhost:8443)에서 로그인하고, 종료할 때는 터미널에서 `Ctrl+C`를 누릅니다. 로컬에서 만든 인증서라 브라우저가 신뢰 확인을 요청할 수 있습니다.
+
+같은 PC에서 인증서 없이 사용하려면 HTTP로 시작하고 [http://127.0.0.1:8443](http://127.0.0.1:8443)에 접속합니다.
+
+```sh
+python3 specthread-team start --http
+# HTTP로 실행한 Team에 같은 PC에서 수동 발행
+python3 specthread-team publish --http --project /path/to/app
+```
+
+HTTP는 `127.0.0.1` 전용입니다. 다른 PC와 공유할 때는 HTTPS를 사용합니다.
+
+DB와 인증서는 기본 `team-data/`에 저장합니다. 설치와 실행에 같은 `--data-dir`을 지정하면 별도 폴더를 사용할 수 있습니다. 방금 만든 Team에 같은 PC에서 발행하려면 Settings에서 원본 프로젝트 UUID를 등록하고 Publisher를 지정한 뒤 아래 명령을 실행합니다. 발행 토큰은 터미널에 입력합니다. 시작 시 `--port`를 바꿨다면 발행에도 같은 포트를 지정합니다.
+
+```sh
+python3 specthread-team publish --project /path/to/app
+```
+
+프로젝트 UUID는 앱 폴더에서 `.specify/sdd-core project-id`로 확인합니다. 다른 PC에서 팀원과 접속을 공유할 때는 같은 설치 명령을 사용한 뒤, 서버 이름과 일치하는 HTTPS 인증서를 지정해 시작합니다.
+
+```sh
+python3 specthread-team start --host 0.0.0.0 --cert /path/cert.pem --key /path/key.pem
+```
+
+팀원은 서버 이름으로 접속합니다. 다른 PC에서 발행하는 Publisher는 [Sync 발행 안내](../sync/README.md)를 따릅니다.
+
+## 수동 설치 · 운영자용
+
+저장소 루트에서 Node.js 22.12 이상으로 화면을 빌드하고 Python 3.11 이상인 별도 환경에 설치합니다. 설치된 서버는 Node.js를 실행하지 않습니다.
 
 ```sh
 (cd team/frontend && npm ci && npm run build)
@@ -13,12 +48,12 @@ python3.11 -m venv .venv-team
 python -m pip install ./team
 mkdir -p ./team-data
 specthread-team --database ./team-data/team.sqlite create-pm pm
-specthread-team --database ./team-data/team.sqlite serve --cert /path/cert.pem --key /path/key.pem
+specthread-team --database ./team-data/team.sqlite serve --host 0.0.0.0 --cert /path/cert.pem --key /path/key.pem
 ```
 
-유효한 인증서를 사용하고 기본 주소 `https://localhost:8443`에 접속합니다. Settings에서 프로젝트 등록 또는 등록 요청 승인, 사용자 계정 생성, 멤버 추가, 로컬 개발자 UUID 연결과 Publisher 지정을 진행합니다. 발행 토큰은 발급 시 표시됩니다. 발행 후 Home, Dashboard, Projects, Developers에서 기록을 확인합니다. Publications에서 PM이 최근 발행을 취소하거나 이전 활성 발행으로 복원할 수 있습니다.
+서버 이름과 일치하는 유효한 인증서를 사용합니다. Settings에서 프로젝트 등록 또는 등록 요청 승인, 사용자 계정 생성, 멤버 추가, 로컬 개발자 UUID 연결과 Publisher 지정을 진행합니다. 발행 토큰은 발급 시 표시됩니다. 발행 후 Home, Dashboard, Projects, Developers에서 기록을 확인합니다. Publications에서 PM이 최근 발행을 취소하거나 이전 활성 발행으로 복원할 수 있습니다.
 
-## Docker
+## 선택 설치 방식 · Docker
 
 ```sh
 docker build -t specthread-team-local ./team

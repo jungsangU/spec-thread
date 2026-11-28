@@ -64,7 +64,18 @@ flowchart LR
 
 한 프로젝트에서 **Codex 또는 Claude Code 한 종류**를 선택합니다. Skill은 의미와 근거를 분석하고, Core는 저장된 계약과 완료 조건을 검사합니다.
 
-## 설치와 업데이트
+## 로컬 설치와 실행
+
+| 사용 목적 | 설치 | 실행 |
+| --- | --- | --- |
+| SpecThread로 프로젝트 개발 | `python3 specthread install` | 앱 폴더에서 Codex `$sdd-init` 또는 Claude Code `/sdd-init` |
+| Team에서 발행 이력 조회·협업 | `python3 specthread-team install` | `python3 specthread-team start` → [localhost:8443](https://localhost:8443) |
+
+두 설치는 독립적입니다. 팀 서버 운영자는 [Team 로컬 설치와 실행](team/README.md)을, 기존 SpecThread 사용자는 아래 절차를 따릅니다.
+
+같은 PC에서 Team을 인증서 없이 열려면 `python3 specthread-team start --http`를 실행하고 [127.0.0.1:8443](http://127.0.0.1:8443)에 접속합니다.
+
+### SpecThread 설치와 업데이트
 
 사용할 배포본을 직접 내려받고, **그 배포 폴더에서** 아래 명령 하나를 실행합니다. 대상 앱 폴더와 에이전트는 화면에서 선택합니다.
 

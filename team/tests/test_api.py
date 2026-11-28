@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from specthread_team.api import _install_accounts, create_app, create_user
 from specthread_team.publications import create_storage, initialize_storage, write_transaction
-from specthread_sync.cli import _package_payload, build_package
+from specthread_sync.cli import _opener, _package_payload, build_package
 
 
 class ApiTest(unittest.TestCase):
@@ -120,6 +120,13 @@ class ApiTest(unittest.TestCase):
 
 
 class SyncPayloadTest(unittest.TestCase):
+    def test_http_requires_explicit_loopback_opt_in(self):
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            _opener("http://127.0.0.1:8443", None)
+        with self.assertRaisesRegex(ValueError, "Local HTTP"):
+            _opener("http://example.com:8443", None, local_http=True)
+        self.assertIsNotNone(_opener("http://127.0.0.1:8443", None, local_http=True))
+
     def test_probable_credential_blocked_without_echo(self):
         marker = "-----BEGIN PRIVATE KEY-----"
         with self.assertRaisesRegex(ValueError, "probable credential") as error:

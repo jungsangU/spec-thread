@@ -174,7 +174,7 @@ Session = Annotated[str | None, Cookie(alias="team_session")]
 Authorization = Annotated[str | None, Header()]
 
 
-def create_app(database):
+def create_app(database, *, local_http=False):
     engine = create_storage(database)
 
     @asynccontextmanager
@@ -186,6 +186,10 @@ def create_app(database):
         engine.dispose()
 
     app = FastAPI(title="SpecThread Team", lifespan=lifespan)
+    if local_http:
+        from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_request, _error):
@@ -207,7 +211,7 @@ def create_app(database):
             connection.exec_driver_sql(
                 "INSERT INTO sessions VALUES (?, ?, ?)", (_secret_hash(token), row.id, expires.isoformat()),
             )
-        response.set_cookie("team_session", token, expires=expires, secure=True, httponly=True, samesite="strict")
+        response.set_cookie("team_session", token, expires=expires, secure=not local_http, httponly=True, samesite="strict")
         return {"id": row.id}
 
     @app.delete("/api/session")
@@ -215,7 +219,7 @@ def create_app(database):
         if session:
             with write_transaction(engine) as connection:
                 connection.exec_driver_sql("DELETE FROM sessions WHERE token_hash=?", (_secret_hash(session),))
-        response.delete_cookie("team_session", secure=True, httponly=True, samesite="strict")
+        response.delete_cookie("team_session", secure=not local_http, httponly=True, samesite="strict")
         return {"signed_out": True}
 
     @app.get("/api/session")

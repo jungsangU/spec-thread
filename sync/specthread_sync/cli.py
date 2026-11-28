@@ -12,7 +12,7 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import UUID, uuid4
 
 
@@ -47,8 +47,13 @@ def build_package(snapshot, server, message):
             "message": message, "changes": changes}
 
 
-def _opener(server, ca):
+def _opener(server, ca, *, local_http=False):
     parsed = urlsplit(server)
+    if local_http:
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or parsed.username is not None
+                or parsed.query or parsed.fragment or ca):
+            raise ValueError("Local HTTP requires an http://127.0.0.1 Team URL and no CA option")
+        return build_opener(ProxyHandler({}), RejectRedirect())
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
             or parsed.password is not None or parsed.query or parsed.fragment):
         raise ValueError("Provide the configured HTTPS Team URL")
@@ -89,6 +94,7 @@ def main(argv=None):
     parser.add_argument("--team", required=True, help="Configured HTTPS Team URL")
     parser.add_argument("--project-id", required=True, type=UUID)
     parser.add_argument("--ca", help="CA bundle for the configured Team server")
+    parser.add_argument("--local-http", action="store_true", help="Allow HTTP to 127.0.0.1 only")
     parser.add_argument("--token-file", type=Path)
     parser.add_argument("-m", "--message")
     parser.add_argument("--pending", required=True, type=Path,
@@ -99,7 +105,7 @@ def main(argv=None):
         pending = args.pending.resolve()
         if pending.is_relative_to(root):
             raise ValueError("The pending package must be outside the project")
-        opener = _opener(args.team, args.ca)
+        opener = _opener(args.team, args.ca, local_http=args.local_http)
         team = args.team.rstrip("/")
         url = f"{team}/api/projects/{args.project_id}"
         if args.token_file and args.token_file.resolve().is_relative_to(root):

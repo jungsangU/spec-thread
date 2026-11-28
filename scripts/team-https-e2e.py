@@ -52,13 +52,15 @@ def main():
 
 
 def exercise_server(project_root, project, work, developer):
+    local_http = os.environ.get("SPECTHREAD_TEAM_TEST_HTTP") == "1"
     with TemporaryDirectory() as directory:
         root = Path(directory)
         cert, key = root / "cert.pem", root / "key.pem"
-        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-                        "-keyout", str(key), "-out", str(cert), "-days", "1",
-                        "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"],
-                       check=True, capture_output=True)
+        if not local_http:
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                            "-keyout", str(key), "-out", str(cert), "-days", "1",
+                            "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"],
+                           check=True, capture_output=True)
         database = root / "team.sqlite"
         engine = create_storage(database)
         initialize_storage(engine)
@@ -69,8 +71,9 @@ def exercise_server(project_root, project, work, developer):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]
-            server = uvicorn.Server(uvicorn.Config(create_app(database), host="127.0.0.1", port=port,
-                                                  ssl_certfile=str(cert), ssl_keyfile=str(key), log_level="warning"))
+            tls = {} if local_http else {"ssl_certfile": str(cert), "ssl_keyfile": str(key)}
+            server = uvicorn.Server(uvicorn.Config(create_app(database, local_http=local_http), host="127.0.0.1",
+                                                  port=port, log_level="warning", **tls))
             thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
             thread.start()
             try:
@@ -79,10 +82,12 @@ def exercise_server(project_root, project, work, developer):
                     sleep(0.025)
                 if not server.started:
                     raise RuntimeError("HTTPS server failed to start")
-                url = f"https://localhost:{port}"
+                url = f"http://127.0.0.1:{port}" if local_http else f"https://localhost:{port}"
                 target = f"/api/projects/{project}"
-                trust = ssl.create_default_context(cafile=str(cert))
+                trust = True if local_http else ssl.create_default_context(cafile=str(cert))
                 with httpx.Client(base_url=url, verify=trust) as client:
+                    if local_http:
+                        assert client.get("/api/session", headers={"Host": "external.example"}).status_code == 400
                     client.post("/api/session", json={"username": "pm", "password": "temporary-test-password"}).raise_for_status()
                     client.put(target).raise_for_status()
                     member = client.post("/api/users", json={"username": "developer", "password": "temporary-member-password"}).raise_for_status().json()["id"]
@@ -93,8 +98,9 @@ def exercise_server(project_root, project, work, developer):
                     token.write_text(result["token"], encoding="utf-8")
                     token.chmod(0o600)
                     command = [sys.executable, "-m", "specthread_sync.cli", "--project", str(project_root),
-                               "--team", url, "--project-id", project, "--ca", str(cert),
+                               "--team", url, "--project-id", project,
                                "--token-file", str(token), "--pending", str(root / "pending.json")]
+                    command.extend(["--local-http"] if local_http else ["--ca", str(cert)])
                     start = monotonic()
                     first = subprocess.run(command, text=True, capture_output=True)
                     first_elapsed = monotonic() - start
@@ -144,7 +150,8 @@ def exercise_server(project_root, project, work, developer):
                     assert client.get(target + "/records", params={"query": "발행 parser"}).raise_for_status().json()[0]["developer_appearance"] == 2
                     if os.environ.get("SPECTHREAD_TEAM_BROWSER_CHECK"):
                         subprocess.run([os.environ["SPECTHREAD_TEAM_NODE"], os.environ["SPECTHREAD_TEAM_BROWSER_CHECK"], url], check=True)
-                    print("PASS: Core completion → Sync HTTPS → Team search, no-op, backup, restoration and republish")
+                    transport = "local HTTP" if local_http else "HTTPS"
+                    print(f"PASS: Core completion → Sync {transport} → Team search, no-op, backup, restoration and republish")
             finally:
                 server.should_exit = True
                 thread.join(timeout=10)

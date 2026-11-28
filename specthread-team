@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Install and start the independent Team distribution."""
+import argparse
+from contextlib import closing
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import venv
+
+
+ROOT = Path(__file__).resolve().parent
+DEFAULT_PORT = 8443
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def runtime_python(runtime):
+    return runtime / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def install(runtime, data):
+    frontend = ROOT / "team/frontend"
+    npm = shutil.which("npm")
+    if not npm:
+        raise ValueError("Team 화면을 빌드하려면 Node.js 22.12 이상과 npm이 필요합니다.")
+    run(npm, "ci", cwd=frontend)
+    run(npm, "run", "build", cwd=frontend)
+    if not runtime_python(runtime).is_file():
+        venv.create(runtime, with_pip=True)
+    run(str(runtime_python(runtime)), "-m", "pip", "install", str(ROOT / "team"), str(ROOT / "sync"))
+    print("Team 설치 완료. python3 specthread-team start 로 시작하세요.")
+
+
+def certificate(data):
+    cert, key = data / "localhost.crt", data / "localhost.key"
+    if cert.is_file() and key.is_file():
+        return cert, key
+    if cert.exists() or key.exists():
+        raise ValueError("로컬 인증서와 키가 한 쌍으로 있어야 합니다. team-data를 확인하세요.")
+    with TemporaryDirectory(dir=data) as directory:
+        staged = Path(directory)
+        config = staged / "localhost.cnf"
+        config.write_text(
+            "[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=extensions\n"
+            "[dn]\nCN=localhost\n[extensions]\n"
+            "subjectAltName=DNS:localhost,IP:127.0.0.1\n",
+            encoding="utf-8",
+        )
+        run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "825",
+            "-config", str(config), "-keyout", str(staged / key.name), "-out", str(staged / cert.name),
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        (staged / key.name).chmod(0o600)
+        (staged / key.name).replace(key)
+        (staged / cert.name).replace(cert)
+    return cert, key
+
+
+def has_pm(database):
+    if not database.is_file():
+        return False
+    with closing(sqlite3.connect(database)) as connection:
+        if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'").fetchone():
+            return False
+        return connection.execute("SELECT 1 FROM users WHERE is_pm=1").fetchone() is not None
+
+
+def main():
+    parser = argparse.ArgumentParser(description="SpecThread Team 로컬 설치 및 실행")
+    parser.add_argument("action", choices=("install", "start", "publish"))
+    parser.add_argument("--data-dir", type=Path, default=ROOT / "team-data")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--cert", type=Path)
+    parser.add_argument("--key", type=Path)
+    parser.add_argument("--http", action="store_true", help="이 PC에서만 HTTP로 실행 또는 발행")
+    parser.add_argument("--project", type=Path, default=Path.cwd())
+    parser.add_argument("-m", "--message")
+    args = parser.parse_args()
+    if sys.version_info < (3, 11):
+        for name in ("python3.14", "python3.13", "python3.12", "python3.11"):
+            candidate = shutil.which(name)
+            if candidate:
+                os.execv(candidate, [candidate, str(Path(__file__).resolve()), *sys.argv[1:]])
+        raise ValueError("Python 3.11 이상으로 실행하세요.")
+    if not 1 <= args.port <= 65535:
+        parser.error("--port는 1~65535여야 합니다.")
+    if args.http and (args.action == "install" or args.host != "127.0.0.1" or args.cert or args.key):
+        parser.error("--http는 로컬 start 또는 publish에서만 사용하며 HTTPS 옵션과 함께 쓸 수 없습니다.")
+    if bool(args.cert) != bool(args.key) or (args.host != "127.0.0.1" and not args.cert):
+        parser.error("공유 서버는 --host와 일치하는 --cert 및 --key를 지정하세요.")
+    if args.action != "start" and (args.cert or args.host != "127.0.0.1"):
+        parser.error("--host, --cert, --key는 start에서 사용하세요.")
+    data = args.data_dir.resolve()
+    runtime = data / "runtime"
+    if args.action == "install":
+        data.mkdir(parents=True, exist_ok=True, mode=0o700)
+        install(runtime, data)
+        return
+    python = runtime_python(runtime)
+    if not python.is_file():
+        raise ValueError("먼저 python3 specthread-team install 을 실행하세요.")
+    if args.http:
+        url = f"http://127.0.0.1:{args.port}"
+    else:
+        cert, key = (args.cert.resolve(strict=True), args.key.resolve(strict=True)) if args.cert else certificate(data)
+        url = f"https://localhost:{args.port}"
+    if args.action == "publish":
+        project = args.project.resolve(strict=True)
+        if data.is_relative_to(project):
+            raise ValueError("Team 데이터 폴더를 원본 프로젝트 밖에 지정하세요 (--data-dir).")
+        project_id = run(str(python), str(project / ".specify/sdd-core"), "--root", str(project), "project-id",
+                         stdout=subprocess.PIPE, text=True).stdout.strip()
+        mode = "-http" if args.http else ""
+        pending = data / f"pending-{project_id}-{args.port}{mode}.json"
+        command = [str(python), "-m", "specthread_sync.cli", "--project", str(project),
+                   "--team", url, "--project-id", project_id, "--pending", str(pending)]
+        command.extend(["--local-http"] if args.http else ["--ca", str(cert)])
+        if args.message:
+            command.extend(["-m", args.message])
+        run(*command)
+        return
+    database = data / "team.sqlite"
+    command = [str(python), "-c", "from specthread_team.cli import main; raise SystemExit(main())",
+               "--database", str(database)]
+    if not has_pm(database):
+        print("처음 실행합니다. PM 계정 pm의 비밀번호를 설정하세요.", flush=True)
+        run(*command, "create-pm", "pm")
+    if args.host == "127.0.0.1" and not args.cert:
+        print("브라우저에서 {} 에 접속하세요.".format(url), flush=True)
+    print("Ctrl+C로 종료합니다.", flush=True)
+    transport = ["--http"] if args.http else ["--cert", str(cert), "--key", str(key)]
+    os.execv(python, [*command, "serve", "--host", args.host, "--port", str(args.port), *transport])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit("Team: {}".format(error))
