@@ -59,6 +59,8 @@ Spec Kit 프로젝트 Skill 갱신, SpecThread Skill·실행 환경 연결, 기�
 
 **Core 원본은 지금 실행한 로컬 배포본입니다.** GitHub 최신 버전을 검색하거나 자동 다운로드하지 않습니다. Spec Kit CLI는 이 배포본이 검증한 1.4.0을 전용 환경에서 사용하고, 프로젝트 Skill 갱신은 공식 명령에 위임합니다.
 
+이번 업데이트에서 앱 테스트·빌드만 건너뛰려면 `python3 specthread update --check pass`를 사용합니다. Core·Skill·Baseline 검사는 계속 진행합니다. 다음 업데이트에는 기존 검사 명령을 재사용하며, 기존 품질 제한은 실제 검사를 통과해야 해제됩니다.
+
 ## 중단되었을 때
 
 | 화면의 안내 | 할 일 |

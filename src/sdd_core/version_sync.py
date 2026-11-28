@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import json
 import os
@@ -134,11 +135,12 @@ def skill_record(agent, skills):
     }}
 
 
-def runner_bytes():
-    package = str(Path(__file__).resolve().parents[1])
+def runner_bytes(python=None, package=None):
+    python = sys.executable if python is None else python
+    package = str(Path(__file__).resolve().parents[1]) if package is None else package
     text = ("#!/usr/bin/env python3\n# SpecThread managed project runner\n"
             "import os, sys\n"
-            f"python = {sys.executable!r}\n"
+            f"python = {python!r}\n"
             f"package = {package!r}\n"
             "if os.path.abspath(sys.executable) != os.path.abspath(python):\n"
             "    os.execv(python, [python, __file__, *sys.argv[1:]])\n"
@@ -148,11 +150,43 @@ def runner_bytes():
     return text.encode('utf-8')
 
 
-def runner_output(root, project):
+def interrupted_setup_runner(root, project, contents):
+    staged = read_marker(root, ".specify/spec-thread-install.json")
+    if not staged or set(staged) != {"agent", "check"} or staged["agent"] != project.get("agent"):
+        return False
+    try:
+        lines = contents.decode().splitlines()
+        python = ast.literal_eval(lines[3].removeprefix("python = "))
+        package = ast.literal_eval(lines[4].removeprefix("package = "))
+    except (ValueError, SyntaxError, IndexError):
+        return False
+    if not isinstance(python, str) or not isinstance(package, str) or contents != runner_bytes(python, package):
+        return False
+    executable = Path(python)
+    environment = executable.parent.parent
+    cache = Path(os.environ.get("SPEC_THREAD_CACHE", Path.home() / ".cache/spec-thread")).expanduser().resolve()
+    if environment.parent != cache or environment.resolve() != environment:
+        return False
+    expected_executable = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    package_dir = Path(package)
+    if executable != expected_executable or not package_dir.resolve().is_relative_to(environment):
+        return False
+    if not executable.is_file() or not (package_dir / "sdd_core/cli.py").is_file():
+        return False
+    try:
+        ready = (environment / ".ready").read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return False
+    return (len(ready) == 64 and all(char in "0123456789abcdef" for char in ready)
+            and environment.name == "runtime-" + ready[:20])
+
+
+def runner_output(root, project, *, retry_setup=False):
     contents = runner_bytes()
     existing = read_file(root, RUNNER)
     if existing is not None and existing != contents:
-        if project is None or digest(existing) != project.get('runner_hash'):
+        if project is None or (digest(existing) != project.get('runner_hash') and
+                               not (retry_setup and interrupted_setup_runner(root, project, existing))):
             raise ValueError('프로젝트 Core 실행 파일이 사용자 수정본입니다. 덮어쓰지 않습니다')
     return contents
 
@@ -296,7 +330,7 @@ def snapshot(root, paths):
     return result
 
 
-def plan_sync(root, config):
+def plan_sync(root, config, *, skip_quality=False, retry_setup=False):
     from .workspaces import update_blockers
     blockers=update_blockers(root)
     if blockers:raise ValueError(f"활성 Workspace/트랜잭션으로 업데이트 차단: {blockers}")
@@ -326,7 +360,7 @@ def plan_sync(root, config):
         migration_path(nonempty(skill_version, "Skill core_version"))
 
     outputs = {}
-    runner = runner_output(root, project)
+    runner = runner_output(root, project, retry_setup=retry_setup)
     if read_file(root, RUNNER) != runner:
         outputs[RUNNER] = runner
     for name in (*ACTIVE, RETIRED):
@@ -382,7 +416,7 @@ def plan_sync(root, config):
 
     all_features = read_records(root, "features.yaml", "features")
     features = [feature for feature in all_features if feature.get("status", "active") == "active"]
-    checks = quality_plan(config, {feature["id"] for feature in features})
+    checks = [] if skip_quality else quality_plan(config, {feature["id"] for feature in features})
     validation_paths = {
         PROJECT, RUNNER, skill_marker(agent), *(skill_path(agent, name) for name in (*ACTIVE, RETIRED)),
         *(BASELINE + name for name in ("project.md", "architecture.md", "decisions.md",
@@ -404,6 +438,8 @@ def plan_sync(root, config):
                     for name, contents in outputs.items()},
         "project_record": PROJECT, "quality": checks, "inputs": snapshot(root, validation_paths),
     }
+    if skip_quality:
+        plan["quality_skipped"] = True
     return plan, outputs, features
 
 
@@ -452,13 +488,18 @@ def apply_sync(root, plan, outputs, features):
         validate(root)
         require_skills(root, plan["agent"])
         old_record=read_marker(root,PROJECT) or {}
+        if plan.get("quality_skipped"):
+            previous_quality = old_record.get("quality", {})
+            global_blocked = previous_quality.get("global_blocked", False)
+            restricted = set(previous_quality.get("restricted_features", []))
         record = project_record(plan["agent"], global_blocked, sorted(restricted))
         if 'development' in old_record:record['development']=old_record['development']
         write_file(root, PROJECT, json_bytes(record))
     except (OSError, ValueError) as error:
         raise ValueError(f"동기화 확정 실패. 사용자 원복 후 처음부터 재시도: {error}") from error
     return {
-        "mandatory": "passed", "quality": "blocked" if global_blocked else "limited" if restricted else "passed",
+        "mandatory": "passed", "quality": ("skipped" if plan.get("quality_skipped") else
+                                               "blocked" if global_blocked else "limited" if restricted else "passed"),
         "restricted_features": sorted(restricted), "checks": results,
         "changed_paths": [*outputs, PROJECT],
     }

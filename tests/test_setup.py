@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 from shutil import copytree
@@ -9,7 +10,7 @@ from unittest.mock import patch
 from uuid import UUID
 
 from sdd_core.setup import setup, SETUP
-from sdd_core.version_sync import PROJECT, RUNNER, install_skills
+from sdd_core.version_sync import PROJECT, RUNNER, install_skills, runner_bytes
 from sdd_core.baseline import ensure_project_id, scaffold, validate
 
 
@@ -79,6 +80,58 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(self.run_setup('update')['status'], 'complete')
         self.assertEqual(baseline, {p.name: p.read_bytes() for p in (self.root / '.specify/baseline').iterdir()})
         self.assertIn(('integration', 'upgrade', 'codex'), self.calls)
+
+    def test_update_rejects_saved_flask_server_before_official_changes(self):
+        self.run_setup()
+        saved = json.loads((self.root / SETUP).read_text())
+        saved['check'] = ['.venv/bin/python', '-m', 'flask', '--app', 'app', 'run']
+        (self.root / SETUP).write_text(json.dumps(saved))
+        calls = list(self.calls)
+        with self.assertRaisesRegex(ValueError, 'Flask 서버 실행.*--check'):
+            self.run_setup('update')
+        self.assertEqual(self.calls, calls)
+        self.assertEqual(json.loads((self.root / SETUP).read_text()), saved)
+
+    def test_explicit_pass_skips_app_check_without_clearing_existing_restriction(self):
+        self.run_setup()
+        marker_path = self.root / PROJECT
+        marker = json.loads(marker_path.read_text())
+        marker['quality']['global_blocked'] = True
+        marker_path.write_text(json.dumps(marker))
+        command = ['.venv/bin/python', '-m', 'flask', '--app', 'app', 'run']
+        settings = json.loads((self.root / SETUP).read_text())
+        settings['check'] = command
+        (self.root / SETUP).write_text(json.dumps(settings))
+        messages = []
+        result = setup(self.root, 'update', 'codex', yes=True, check='pass', emit=messages.append)
+        self.assertEqual(result['status'], 'complete')
+        self.assertTrue(any('앱 테스트·빌드 검사는 실행하지 않았습니다.' in message for message in messages))
+        self.assertEqual(json.loads((self.root / SETUP).read_text())['check'], command)
+        self.assertEqual(json.loads(marker_path.read_text())['quality'], marker['quality'])
+
+    def test_retry_recognizes_interrupted_managed_runner_but_preserves_user_edit(self):
+        self.run_setup()
+        with TemporaryDirectory() as folder:
+            cache = Path(folder).resolve()
+            environment = cache / ('runtime-' + 'a' * 20)
+            executable = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+            package = environment / 'site-packages'
+            executable.parent.mkdir(parents=True)
+            executable.touch()
+            (package / 'sdd_core').mkdir(parents=True)
+            (package / 'sdd_core/cli.py').touch()
+            (environment / '.ready').write_text('a' * 64)
+            (self.root / SETUP).write_text(json.dumps({'agent': 'codex', 'check': None}))
+            runner = self.root / RUNNER
+            managed = runner_bytes(str(executable), str(package))
+            runner.write_bytes(managed + b'# local edit\n')
+            with patch.dict(os.environ, {'SPEC_THREAD_CACHE': str(cache)}):
+                with self.assertRaisesRegex(ValueError, 'Core 실행 파일이 사용자 수정본'):
+                    self.run_setup('update', check='pass')
+                self.assertTrue(runner.read_bytes().endswith(b'# local edit\n'))
+                runner.write_bytes(managed)
+                self.assertEqual(self.run_setup('update', check='pass')['status'], 'complete')
+            self.assertEqual(runner.read_bytes(), runner_bytes())
 
     def test_runner_works_from_project_without_path_or_pythonpath_setup(self):
         self.run_setup()
