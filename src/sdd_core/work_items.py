@@ -1,10 +1,37 @@
-from .concurrency import metadata_transaction
+from datetime import datetime, timezone
 import json
 from uuid import UUID
 
+from .concurrency import metadata_transaction, runtime_path
 from .baseline import mapping, read_records, validate, validate_work_item
 
 FILENAME = "work-items.yaml"
+
+
+def work_timestamp():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def developer_profile(root):
+    from .workspaces import load
+
+    return load(runtime_path(root) / "developer-profile.json")
+
+
+@metadata_transaction
+def set_developer_profile(root, identifier, name):
+    from .baseline import nonempty
+    from .workspaces import save
+
+    profile = {"id": str(UUID(identifier)), "name": nonempty(name.strip(), "developer.name")}
+    save(runtime_path(root) / "developer-profile.json", profile)
+    return profile
+
+
+def capture_developer(root, item):
+    profile = developer_profile(root)
+    if profile is not None:
+        item["developer"] = profile
 
 
 def read_plan(path):
@@ -63,17 +90,21 @@ def update(root, identifier, status, payload=None, *, related=None):
                 raise ValueError("이전 Work Item 참조가 없습니다")
         current = {"id": identifier, "declared_features": payload, "actual_features": []}
         current["related_work_items"] = related
+        capture_developer(root, current)
         records.append(current)
     elif status == "completed":
         from .gates import require_gates
         require_gates(root, current, "complete")
         current.update(payload)
+        current["completed_at"] = work_timestamp()
     if status == "in_progress":
         from .analysis import develop_check
         from .gates import require_gates
         if current.get("kind") != "reconciliation":
             develop_check(root, current["declared_features"] + current["actual_features"])
         require_gates(root, current, "develop")
+        if "started_at" not in current:
+            current["started_at"] = work_timestamp()
     current["status"] = status
     validate_work_item(root, current, {record["id"] for record in features}, ids | {identifier})
     write_records(root, records)

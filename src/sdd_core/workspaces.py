@@ -669,6 +669,8 @@ def guard(root, operation, identifier=None):
     """Cooperative Core guard; native file tools must obey the adapter scope."""
     ref=reference(root)
     if ref:
+        if operation in ('project-id','developer-profile'):
+            raise ValueError('프로젝트 ID와 개발자 프로필은 Original Project에서 관리합니다')
         if operation=='complete':raise ValueError('Isolated 작업은 원본 통합 성공 전 completed로 전환할 수 없습니다')
         row=registry(Path(ref['origin']))['items'][ref['work_item']]
         if row['agent_entry'] is None:
@@ -690,7 +692,7 @@ def guard(root, operation, identifier=None):
             item=next((row for row in read_document(root,'work-items.yaml')['work_items'] if row['id']==identifier),None)
             if item and item.get('kind')=='reconciliation' and operation in ('transition','gates','gate-run','gate-refresh','stage-check','complete'):
                 return
-    if config(root)['mode']=='isolated' and not active(root) and operation in ('analysis-record','feature-register','baseline-write','source-map','scaffold'):return
+    if config(root)['mode']=='isolated' and not active(root) and operation in ('analysis-record','feature-register','baseline-write','source-map','scaffold','project-id','developer-profile'):return
     if config(root)['mode']=='isolated' and operation not in ('start','mode','workspace','status','validate','version-check','preflight','develop-check','fingerprint','office-approval','uuid'):
         raise ValueError('Isolated Mode 원본 직접 개발을 차단합니다. 등록 Workspace를 사용하세요')
 
@@ -834,13 +836,16 @@ def cleanup(root,confirm=None):
 def start_discovery(root,identifier):
     from .baseline import validate
     from .records import read_document,write_document
+    from .work_items import capture_developer
     with project_lock(root):
         validate(root)
         if config(root)['mode']!='isolated':raise ValueError('격리 Discovery는 Isolated Mode에서만 사용합니다')
         document=read_document(root,'work-items.yaml')
         if any(item['id']==identifier for item in document['work_items']):raise ValueError('중복 Work Item')
-        document['work_items'].append({'id':identifier,'status':'pending','declared_features':[],
-                                       'actual_features':[],'related_work_items':[],'discovery_pending':True})
+        item={'id':identifier,'status':'pending','declared_features':[],
+              'actual_features':[],'related_work_items':[],'discovery_pending':True}
+        capture_developer(root,item)
+        document['work_items'].append(item)
         write_document(root,'work-items.yaml',document)
 
 

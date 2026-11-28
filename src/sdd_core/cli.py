@@ -9,7 +9,7 @@ from uuid import UUID
 
 from . import __version__
 from .office import active_role
-from .baseline import project_path, read_records, scaffold, validate
+from .baseline import ensure_project_id, project_path, read_records, scaffold, validate
 from .analysis import develop_check, record_analysis, register_feature
 from .evidence import content_hash, verify_evidence
 from .gates import (execute_gate, gate_status, prepare_gate_plan, register_gates,
@@ -17,7 +17,7 @@ from .gates import (execute_gate, gate_status, prepare_gate_plan, register_gates
 from .lifecycle import prepare_retirement, retire
 from .discovery import assess_discovery
 from .version_sync import apply_sync, digest, install_skills, json_bytes, plan_sync, require_project
-from .work_items import check_findings, expand_scope, read_plan, update
+from .work_items import check_findings, expand_scope, read_plan, set_developer_profile, update
 from . import reconciliation, revalidation, verification
 
 
@@ -88,14 +88,17 @@ def complete_work(root, identifier, filename):
         inputs.update(runs[-1]["inputs"])
     if not inputs:
         raise ValueError("Gate 검증 입력 기록이 필요합니다")
-    update(root, identifier, "completed", {
+    completion = {
         "actual_features": actual, "findings": plan["findings"],
         "validation": {
             "status": "passed", "fingerprint": content_hash(inputs),
             "evidence": [{"ref": ref} for ref in evidence],
             "gate_status": statuses,
         },
-    })
+    }
+    if "development_context" in plan:
+        completion["development_context"] = plan["development_context"]
+    update(root, identifier, "completed", completion)
 
 
 def main(argv=None):
@@ -107,6 +110,12 @@ def main(argv=None):
     commands.add_parser("validate")
     commands.add_parser("office-approval")
     commands.add_parser("scaffold")
+    project_identity = commands.add_parser("project-id", help="Create or display the permanent project ID")
+    project_identity.add_argument("--fork-from", type=UUID, help="Assign a new ID to an independent fork, confirming the current ID")
+    commands.add_parser("team-snapshot", help="Read the official Team publication projection")
+    developer = commands.add_parser("developer-profile", help="Set the local developer profile")
+    developer.add_argument("id", help="Developer UUID")
+    developer.add_argument("name", help="Developer display name")
     discovery = commands.add_parser("discovery-gate")
     discovery.add_argument("plan", type=Path)
     discovery.add_argument("--issue-id", action="store_true")
@@ -213,6 +222,10 @@ def main(argv=None):
         if getattr(args, "ceo_confirm", None) is not None and (args.confirm is not None or args.apply):
             raise ValueError("--ceo-confirm은 --confirm 또는 --apply와 함께 사용할 수 없습니다")
         from . import workspaces
+        if args.command == "team-snapshot":
+            from .team_snapshot import snapshot
+            print(json.dumps(snapshot(root), ensure_ascii=False))
+            return 0
         if (workspaces.runtime_path(root)/'transaction.json').exists() and not(args.command=='workspace' and args.action=='recover'):
             workspaces.recover(root)
         if (workspaces.runtime_path(root)/'workspaces.json').exists():workspaces.prune_dead_workers(root)
@@ -250,6 +263,12 @@ def main(argv=None):
         elif args.command == "scaffold":
             require_project(root)
             scaffold(root)
+        elif args.command == "project-id":
+            require_project(root)
+            print(ensure_project_id(root, fork_from=str(args.fork_from) if args.fork_from else None))
+        elif args.command == "developer-profile":
+            require_project(root)
+            print(json.dumps(set_developer_profile(root, args.id, args.name), ensure_ascii=False))
         elif args.command == "discovery-gate":
             if args.issue_id:
                 require_project(root)

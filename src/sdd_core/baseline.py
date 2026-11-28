@@ -1,8 +1,10 @@
 import re
 from pathlib import PurePosixPath
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import yaml
+
+from .concurrency import metadata_transaction
 
 
 class BaselineLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
@@ -93,7 +95,10 @@ def scaffold(root):
         "project.md": "# 프로젝트 분석\n",
         "architecture.md": "# 아키텍처\n",
         "decisions.md": "# 주요 결정\n",
-        "features.yaml": "schema_version: 1\nanalysis:\n  status: not_started\n  unanalysed: []\nfeatures: []\npath_redirects: {}\n",
+        "features.yaml": (
+            f"schema_version: 1\nproject_id: {uuid4()}\n"
+            "analysis:\n  status: not_started\n  unanalysed: []\nfeatures: []\npath_redirects: {}\n"
+        ),
         "source-map.yaml": "mappings: []\n",
         "work-items.yaml": "work_items: []\n",
         "verification.yaml": "schema_version: 1\nstatus: unconfigured\nreason: ''\nbasis: []\nproject:\n  gates: []\nfeatures: {}\n",
@@ -107,6 +112,21 @@ def scaffold(root):
             continue
 
 
+@metadata_transaction
+def ensure_project_id(root, *, fork_from=None):
+    """Assign an identity once, including for a project created before Team."""
+    from .records import read_document, write_document
+
+    document = read_document(root, "features.yaml")
+    current = document.get("project_id")
+    if fork_from is not None and current != fork_from:
+        raise ValueError("분기 확인 UUID가 기존 프로젝트 ID와 일치하지 않습니다")
+    if current is None or fork_from is not None:
+        document["project_id"] = str(uuid4())
+        write_document(root, "features.yaml", document)
+    return document["project_id"]
+
+
 def validate(root, *, legacy=False):
     for filename in ("project.md", "architecture.md", "decisions.md"):
         if not project_path(root, f".specify/baseline/{filename}").is_file():
@@ -114,6 +134,10 @@ def validate(root, *, legacy=False):
 
     data = mapping(yaml.load(project_path(root, ".specify/baseline/features.yaml").read_text(
         encoding="utf-8"), Loader=BaselineLoader), "features.yaml")
+    if "project_id" in data:
+        project_id = nonempty(data["project_id"], "project_id")
+        if str(UUID(project_id)) != project_id:
+            raise ValueError("project_id에는 표준 UUID 문자열이 필요합니다")
     version = data.get("schema_version")
     if version is not None and (type(version) is not int or version != 1):
         raise ValueError(f"미지원 Baseline schema_version: {version}")
@@ -204,6 +228,14 @@ def validate_work_item(root, item, feature_ids, work_ids):
     status = nonempty(item.get("status"), "status")
     if status not in {"pending", "in_progress", "suspended", "completed", "failed"}:
         raise ValueError(f"알 수 없는 Work Item 상태: {status}")
+
+    if "development_context" in item:
+        context = mapping(item["development_context"], "development_context")
+        for name, text in context.items():
+            if name not in {"background", "objective", "requirements", "constraints", "direction",
+                            "decisions", "changes", "special_logic_changes", "outcome", "unresolved"}:
+                raise ValueError(f"알 수 없는 개발 맥락 항목: {name}")
+            nonempty(text, f"development_context.{name}")
 
     for field in ("declared_features", "actual_features"):
         for identifier in sequence(item.get(field), field):

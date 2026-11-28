@@ -305,8 +305,13 @@ class WorkspaceTest(unittest.TestCase):
         self.assertTrue(old.exists())
 
     def test_two_workspaces_integrate_sequentially_and_preserve_both_records(self):
+        from sdd_core.team_snapshot import snapshot
+
         first_completion=self.prepare();(self.root/'first-feature.txt').write_text('first intent')
         first_id,first_root=self.id,self.root
+        with self.assertRaisesRegex(ValueError, "Original Project"):
+            snapshot(first_root)
+        self.assertFalse(any(row["kind"] == "work_item" for row in snapshot(self.origin)["records"]))
         self.f.root=self.origin
         code,out,error=self.f.cli('start',fixture.A);self.assertEqual(code,0,error)
         other=json.loads(out);self.id=other['work_item'];self.root=Path(other['workspace'])
@@ -322,6 +327,8 @@ class WorkspaceTest(unittest.TestCase):
         items=read_document(self.origin,'work-items.yaml')['work_items']
         self.assertEqual({row['id']:row['status'] for row in items},{first_id:'completed',second_id:'completed'})
         self.assertTrue(all(row.get('gate_results') for row in items))
+        published = {row["id"] for row in snapshot(self.origin)["records"] if row["kind"] == "work_item"}
+        self.assertEqual(published, {first_id, second_id})
 
     def test_snapshot_waits_for_publish_but_not_for_long_integration(self):
         import multiprocessing as mp

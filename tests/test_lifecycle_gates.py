@@ -167,16 +167,33 @@ class LifecycleGateTest(unittest.TestCase):
     def test_new_work_item_cannot_enter_without_gate_set(self):
         identifier = self.start()
         self.assertEqual(self.cli("transition", identifier, "in_progress")[0], 1)
+        self.assertEqual(self.cli("team-snapshot")[0], 1)
 
     def test_required_gate_pass_and_completed_history(self):
+        self.assertEqual(self.cli("developer-profile", A, "Developer")[0], 0)
         identifier = self.start()
+        self.assertEqual(self.cli("developer-profile", B, "Developer")[0], 0)
         self.define(identifier, [self.command_gate()])
         self.assertEqual(self.cli("transition", identifier, "in_progress")[0], 0)
         self.assertEqual(self.cli("complete", identifier, self.completion())[0], 1)
         result = self.cli("gate-run", identifier, "project-tests")
         self.assertEqual(result[0], 0, result[2])
-        self.assertEqual(self.cli("complete", identifier, self.completion())[0], 0)
+        completion = self.completion()
+        plan = json.loads(Path(completion).read_text(encoding="utf-8"))
+        context = {"objective": "Preserve the original result", "special_logic_changes": "Keep one retry"}
+        plan["development_context"] = context
+        completion = self.plan("complete.json", plan)
+        self.assertEqual(self.cli("complete", identifier, completion)[0], 0)
         history = read_document(self.root, "work-items.yaml")
+        completed = history["work_items"][0]
+        self.assertEqual(completed["developer"], {"id": A, "name": "Developer"})
+        self.assertEqual(completed["development_context"], context)
+        self.assertLessEqual(completed["started_at"], completed["completed_at"])
+        snapshot = self.cli("team-snapshot")
+        self.assertEqual(snapshot[0], 0, snapshot[2])
+        projected_work = next(row["content"] for row in json.loads(snapshot[1])["records"] if row["id"] == identifier)
+        self.assertNotIn("gate_results", projected_work)
+        self.assertEqual(projected_work["validation"]["gates"], [{"id": "project-tests", "status": "PASS"}])
         self.write("app.py", "value = 2\n")
         self.assertEqual(self.cli("stage-check", identifier, "complete")[0], 1)
         self.assertEqual(history, read_document(self.root, "work-items.yaml"))

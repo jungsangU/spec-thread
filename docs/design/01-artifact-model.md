@@ -29,6 +29,14 @@ Source Map은 확정 Feature를 주요 구현·계약 파일 경로에 연결하
 
 `schema_version`은 Baseline 데이터 구조를 식별하며 Core 배포 버전과 독립적이다. 확장 메타데이터는 `.specify/baseline/`에 둔다. Core는 읽을 수 있는 구조와 변환 규칙을 확인한다. 미지원 스키마 또는 필요한 변환 규칙이 없으면 동기화를 차단한다. 기존 Core 누적 마이그레이션 체계를 재사용하고 별도 릴리스·변환 엔진을 만들지 않는다.
 
+새 Baseline은 `features.yaml` 최상위에 프로젝트의 영구 UUID를 `project_id`로 저장한다. 같은 프로젝트를 이름 변경하거나 경로 이동 또는 복제할 때 이 값을 함께 보존한다. 이전 Baseline은 이 필드 없이도 사용할 수 있다. 기존 프로젝트에서 `.specify/sdd-core project-id`를 명시적으로 실행하면 UUID를 한 번 생성하고, 이후 실행은 저장된 값을 출력한다. 프로젝트의 여러 Clone에서 같은 ID를 쓰려면 원본에 한 번 생성한 값을 프로젝트의 공식 기록과 함께 공유한다. 독립 프로젝트로 분기한 로컬 사본에는 `project-id --fork-from 기존_UUID`를 명시적으로 사용한다.
+
+일반 개발 Work Item은 최초 `in_progress` 전이에서 UTC `started_at`을 기록하고, `completed` 전이에서 UTC `completed_at`을 기록한다. 일시 중지와 재개는 시작 시각을 유지한다. 기존 기록에 시각을 소급 생성하지 않는다.
+
+`.specify/sdd-core developer-profile UUID 이름`으로 프로젝트의 로컬 개발자 프로필을 지정할 수 있다. 설정은 원본 작업 경로별 로컬 Runtime에 저장된다. 새 Work Item에는 당시 프로필의 UUID와 표시 이름을 기록한다. 프로필이 없어도 개발할 수 있으며, 프로필 변경은 기존 Work Item의 수행자를 변경하지 않는다. UUID는 개발자 연결용 로컬 식별자로 사용한다. Team의 인증·계정 연결은 별도 절차다.
+
+기존 완료 계획의 선택 항목 `development_context`는 Work Item에 남겨야 하는 당시 개발 맥락을 담는다. 문자열 키는 `background`, `objective`, `requirements`, `constraints`, `direction`, `decisions`, `changes`, `special_logic_changes`, `outcome`, `unresolved`다. 기존 공식 기록과 연결할 수 있는 내용을 재사용한다. 특이 로직 변경에는 추가·변경·제거와 그 이유를 남긴다. 기록되지 않은 값은 생략할 수 있으며, 이 필드에 새 Gate를 연결하지 않는다.
+
 Core 0.5.0은 `features.yaml` 최상위에 `schema_version: 1`, `analysis`, `features`, `path_redirects`를 저장한다. `analysis`는 status/unanalysed/inputs/evidence, Feature는 id/name/status/spec_path/dependencies와 `discovery`를 가진다. Discovery에는 plan/verdict/dependencies/analysis_hash/feature_hash/inputs/evidence를 기록한다. Feature 경로·상태·의존성 변경과 근거 파일 변경은 이전 분석을 무효화한다.
 
 `work-items.yaml`은 verification.revisions/steps에 프로파일 분류·상향과 공식 절차 수행을, gate_revisions/gate_results에 해당 작업의 정의·실행을 저장하며 다른 최상위 메타데이터도 보존한다. 새 구조로 변환할 때 기존 UUID와 완료 이력은 유지하고 분석·Gate 결과를 추정해 PASS로 만들지 않는다.

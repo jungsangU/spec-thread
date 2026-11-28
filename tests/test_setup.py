@@ -1,14 +1,16 @@
 import json
 import sys
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 import subprocess
 import unittest
 from unittest.mock import patch
+from uuid import UUID
 
 from sdd_core.setup import setup, SETUP
 from sdd_core.version_sync import PROJECT, RUNNER, install_skills
-from sdd_core.baseline import scaffold
+from sdd_core.baseline import ensure_project_id, scaffold, validate
 
 
 class SetupTest(unittest.TestCase):
@@ -32,6 +34,42 @@ class SetupTest(unittest.TestCase):
 
     def run_setup(self, action='install', **kwargs):
         return setup(self.root, action, 'codex', yes=True, emit=lambda value: None, **kwargs)
+
+    def test_scaffold_preserves_project_identity(self):
+        from sdd_core.records import read_document
+
+        (self.root / '.specify').mkdir()
+        scaffold(self.root)
+        identity = read_document(self.root, 'features.yaml')['project_id']
+        self.assertEqual(UUID(identity).version, 4)
+        scaffold(self.root)
+        self.assertEqual(read_document(self.root, 'features.yaml')['project_id'], identity)
+
+        clone = self.root / 'renamed-clone'
+        copytree(self.root / '.specify', clone / '.specify')
+        self.assertEqual(ensure_project_id(clone), identity)
+        self.assertNotEqual(ensure_project_id(clone, fork_from=identity), identity)
+        self.assertEqual(ensure_project_id(self.root), identity)
+
+        separate = self.root / 'separate-project'
+        (separate / '.specify').mkdir(parents=True)
+        scaffold(separate)
+        self.assertNotEqual(read_document(separate, 'features.yaml')['project_id'], identity)
+
+    def test_legacy_baseline_can_receive_identity_on_demand(self):
+        from sdd_core.records import read_document, write_document
+
+        (self.root / '.specify').mkdir()
+        scaffold(self.root)
+        legacy = read_document(self.root, 'features.yaml')
+        del legacy['project_id']
+        write_document(self.root, 'features.yaml', legacy)
+
+        validate(self.root)
+        identity = ensure_project_id(self.root)
+        self.assertEqual(ensure_project_id(self.root), identity)
+        expected = dict(legacy, project_id=identity)
+        self.assertEqual(read_document(self.root, 'features.yaml'), expected)
 
     def test_empty_install_and_repeat_update_need_no_json_or_manual_core_commands(self):
         self.assertEqual(self.run_setup()['status'], 'complete')

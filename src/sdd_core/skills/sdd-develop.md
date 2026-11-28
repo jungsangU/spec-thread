@@ -83,6 +83,8 @@ Use gate-refresh ID [--stage ...] --apply for unchanged-path selective verificat
 
 ## Management and completion
 
+When material development context would otherwise be lost, use the completion plan's optional `development_context` object for concise official descriptions. Supported keys are `background`, `objective`, `requirements`, `constraints`, `direction`, `decisions`, `changes`, `special_logic_changes`, `outcome`, and `unresolved`. Preserve what changed and why for special logic. Reuse existing official references. Omit unavailable information and exclude raw prompts, transcripts, command output, credentials, and source code. In Isolated mode, use the same object inside `completion`. Existing Gates and procedures still apply.
+
 Reuse First, No Change No Write, Minimal Edit, Single Source of Truth, No Extra Report. Preserve document structure/requirement IDs and edit only affected sections/references. Spec changes only for new/changed intent; plan for changed design; tasks for current work; research/data/contracts/quickstart for their actual changes; checklists/Discovery only under existing conditions. Official required writes still apply. Use existing Work Item/findings/evidence/artifacts rather than separate completion/test/impact/coverage/change summaries or a duplicate plan, unless official/project/user requirements ask for one.
 
 Update only changed management facts: source additions/moves/deletions in Source Map, Feature/contract relationships, actual architecture facts and verification methods. Keep state/scope/lifecycle changes current immediately; leave unrelated Baseline files untouched. Run final structural/reference validation. Never adjust approved intent automatically to match code.
