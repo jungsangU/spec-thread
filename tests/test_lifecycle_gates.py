@@ -25,6 +25,9 @@ class LifecycleGateTest(unittest.TestCase):
         (self.root / ".specify").mkdir()
         install_skills(self.root, "codex")
         scaffold(self.root)
+        if getattr(self, "register_fixture_developer", True):
+            from sdd_core.work_items import set_developer_profile
+            set_developer_profile(self.root, A, "Fixture Developer")
         self.write("basis.md", "Requirement and test selection evidence\n")
         from sdd_core.verification import empty_registry
         policy = empty_registry()
@@ -79,6 +82,23 @@ class LifecycleGateTest(unittest.TestCase):
         from verification_fixture import prepare
         prepare(self.root, identifier)
         return identifier
+
+    def test_new_direct_work_requires_assignee_and_keeps_local_state_in_project(self):
+        from sdd_core.concurrency import local_state_path
+        self.analyze()
+        state = local_state_path(self.root)
+        (state / 'developer-profile.json').unlink()
+        with patch('sdd_core.workspaces.runtime_path', side_effect=AssertionError('external runtime access')):
+            code, _, error = self.cli('start', A)
+            self.assertEqual(code, 1)
+            self.assertIn('담당자 이름이 등록되지 않았습니다', error)
+            self.assertEqual(self.cli('developer-profile', A, 'pass')[0], 1)
+            self.assertEqual(self.cli('developer-profile', A, 'Fixture Author')[0], 0)
+            self.assertEqual(self.cli('start', A)[0], 0)
+        item = read_document(self.root, 'work-items.yaml')['work_items'][0]
+        self.assertEqual(item['developer']['name'], 'Fixture Author')
+        self.assertTrue((state / 'metadata.lock').is_file())
+        self.assertEqual((state / '.gitignore').read_text(), '*\n')
 
     def command_gate(self, stage="complete", command=None):
         return {

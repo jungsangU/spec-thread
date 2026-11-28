@@ -33,7 +33,7 @@ Source Map은 확정 Feature를 주요 구현·계약 파일 경로에 연결하
 
 일반 개발 Work Item은 최초 `in_progress` 전이에서 UTC `started_at`을 기록하고, `completed` 전이에서 UTC `completed_at`을 기록한다. 일시 중지와 재개는 시작 시각을 유지한다. 기존 기록에 시각을 소급 생성하지 않는다.
 
-`.specify/sdd-core developer-profile UUID 이름`으로 프로젝트의 로컬 개발자 프로필을 지정할 수 있다. 설정은 원본 작업 경로별 로컬 Runtime에 저장된다. 새 Work Item에는 당시 프로필의 UUID와 표시 이름을 기록한다. 프로필이 없어도 개발할 수 있으며, 프로필 변경은 기존 Work Item의 수행자를 변경하지 않는다. UUID는 개발자 연결용 로컬 식별자로 사용한다. Team의 인증·계정 연결은 별도 절차다.
+`.specify/sdd-core developer-profile UUID 이름`으로 프로젝트의 담당자를 등록한다. 로컬 프로필은 원본 프로젝트의 `.specify/.spec-thread-local/`에 저장되며 Git과 Isolated 복제에서 제외한다. 새 Work Item은 담당자 등록이 필요하며, 당시 프로필의 UUID와 표시 이름을 기록한다. 업데이트 중 이전 Runtime의 등록 정보를 읽을 수 있으면 로컬 경로에 보존한다. 프로필을 바꾸어도 기존 Work Item의 수행자는 유지된다. UUID는 개발자 연결용 로컬 식별자이며 Team의 인증·계정 연결은 별도 절차다.
 
 `start --context REQUEST.json`은 처음 요청의 `background`, `objective`, `requirements`, `constraints`를 `request_context`에 남긴다. 같은 형식은 Isolated의 `start --discovery`에서도 사용한다. 완료 계획의 `development_context`에는 `direction`, `decisions`, `changes`, `special_logic_changes`, `outcome`, `unresolved`와 필요 시 변경된 `background`, `objective`, `requirements`, `constraints`를 남긴다. 이 값들은 문자열이며, 모르는 값은 생략한다. 특이 로직 변경에는 추가·변경·제거와 그 이유를 남긴다. 완료 시 처음 요청을 보존하고 기존 Gate를 적용한다.
 

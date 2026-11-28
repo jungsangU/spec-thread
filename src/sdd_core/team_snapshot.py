@@ -68,10 +68,11 @@ def snapshot(root):
     if reference(root) is not None:
         raise ValueError("Team 발행은 Original Project에서 실행하세요")
     with project_lock(root, "publish"), project_lock(root):
-        if (runtime_path(root) / "transaction.json").exists():
+        mode = config(root)["mode"]
+        if mode == "isolated" and (runtime_path(root) / "transaction.json").exists():
             raise ValueError("미완료 원본 반영 트랜잭션을 먼저 복구하세요")
         validate(root)
-        if config(root)["mode"] == "direct":
+        if mode == "direct":
             rows = read_records(root, "work-items.yaml", "work_items")
             if any(item["status"] in {"pending", "in_progress", "suspended"} for item in rows):
                 raise ValueError("Direct Mode에서 확정되지 않은 작업과 현재 공식 자료를 구분할 수 없습니다")

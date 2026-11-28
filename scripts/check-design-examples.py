@@ -24,6 +24,7 @@ def document(name):return yaml.safe_load((work/'.specify/baseline'/name).read_te
 def record(label):checks.append(label)
 # Isolated Core contract fixture; .specify is a stub, not evidence of official Spec Kit integration.
 (work/'.specify').mkdir();cli('install-skills','codex');cli('scaffold');cli('validate')
+cli('developer-profile', cli('uuid')[0], 'Design verification developer')
 write('specs/example/spec.md','# Example\nPurpose: value is one.\n')
 write('specs/example/plan.md','# Plan\nUse app.py and existing unittest verification.\n')
 write('basis.md','Scope, requirement and independent unanalysed boundary reviewed in this isolated fixture.\n')

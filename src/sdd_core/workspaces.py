@@ -12,11 +12,11 @@ import stat
 import time
 import secrets
 
-from .concurrency import project_lock, runtime_path
+from .concurrency import LOCAL_STATE, project_lock, runtime_path
 from .evidence import content_hash
 from .records import merge_changes
 
-EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.spec-thread-runtime', '.spec-thread-locks'}
+EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.spec-thread-runtime', '.spec-thread-locks', LOCAL_STATE}
 TERMINAL = {'completed', 'failed'}
 
 
@@ -64,7 +64,7 @@ def registry(root):
 
 def active(root):
     from .records import read_document
-    items=registry(root)['items']
+    items=registry(root)['items'] if config(root)['mode']=='isolated' else {}
     work=read_document(root,'work-items.yaml')['work_items']
     return [row['id'] for row in work if row['status'] not in TERMINAL] + [id for id,row in items.items() if row['state'] not in ('integrated','discarded')]
 
@@ -699,6 +699,7 @@ def guard(root, operation, identifier=None):
 
 def update_blockers(root):
     if (root/'.specify/workspace.json').exists():return ['Workspace 내부 Core 업데이트 금지']
+    if config(root)['mode'] != 'isolated':return []
     data=registry(root)
     return [id for id,row in data['items'].items() if row['state'] not in ('integrated','discarded')] + (['transaction'] if (runtime_path(root)/'transaction.json').exists() else [])
 

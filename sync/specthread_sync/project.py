@@ -60,12 +60,19 @@ def main(argv=None, *, root=None):
                 print(f"{profile['name']} · {profile['id']}")
                 return 0
             if profile is None or args.action == "profile":
-                name = (args.name if args.action == "profile" and args.name is not None
-                        else input("개발자 닉네임 [Enter: 건너뛰기]: ")).strip()
-                if name:
-                    identifier = profile["id"] if profile else str(uuid4())
-                    saved = json.loads(core("developer-profile", identifier, name))
-                    print(f"{saved['name']} · {saved['id']}")
+                supplied = args.name if args.action == "profile" else None
+                identifier = profile["id"] if profile else str(uuid4())
+                while True:
+                    name = supplied if supplied is not None else input("담당자 이름 또는 닉네임을 입력하세요: ")
+                    try:
+                        saved = json.loads(core("developer-profile", identifier, name))
+                    except subprocess.CalledProcessError as error:
+                        if supplied is not None or not sys.stdin.isatty() or '담당자 이름' not in error.stderr:
+                            raise
+                        print(error.stderr.strip(), file=sys.stderr)
+                    else:
+                        print(f"{saved['name']} · {saved['id']}")
+                        break
             if args.action == "profile":
                 return 0
         project_id = str(UUID(core("project-id")))
@@ -96,8 +103,8 @@ def main(argv=None, *, root=None):
         if args.message:
             options.extend(["-m", args.message])
         return publish(options, token=config["token"])
-    except subprocess.CalledProcessError:
-        print("앱 프로젝트의 SpecThread Core를 업데이트한 뒤 프로젝트 UUID를 확인하세요.", file=sys.stderr)
+    except subprocess.CalledProcessError as error:
+        print(error.stderr.strip() or "앱 프로젝트의 SpecThread Core를 확인하세요.", file=sys.stderr)
     except (OSError, ValueError) as error:
         print(f"SpecThread: {error}", file=sys.stderr)
     except (EOFError, KeyboardInterrupt):

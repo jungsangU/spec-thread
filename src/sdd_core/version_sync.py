@@ -23,6 +23,7 @@ RETIRED = "sdd-commit"
 LEGACY_HASHES = {
     "sdd-mode": set(),
     "sdd-init": {
+        "219296e1b03f67970ace9253c4568b5aabc94ef2df464b4a9a3955dae5da9711",
         "a702f48ca9634570d08e7e1f7ab0ed0e6d9f930fec0fe86cce2b0717e9942705",
         "3ad4eb0792b88eafd07d7c7d5a5288664268b562ae05a79c2634b5e40d5fc865",
         "93c4dbae17c47ef3d19d8adc6e82908285695108c8dffe13b57d9bf14a097e34",
@@ -35,6 +36,7 @@ LEGACY_HASHES = {
         "8aed08fb376b14dbd36a52ad1d01a080254383f5955520165fbb328b3465b2e2",
     },
     "sdd-develop": {
+        "495131d0a5fae19335f8c1733a7087de77211aeee8f38ec906b2c7ceea87c295",
         "5c1c09e08e3a84684936f5e22ec114746206d550308d3d00c24977d38c69a68e",
         "c5e4509e85dd35aa20e4e7fd5ba4d50fb71b9871324b3388f41efc44d17eb78c",
         "22af0785c02b4d460053386a6cfc5e542360f5c3b2bd0b0cbac00f8331ba298d",
@@ -51,6 +53,7 @@ LEGACY_HASHES = {
         "4dacdeba1eaacdfd8e3a06a240b3d78d664a2d6926246944bcee2ec3bbfec8df",
     },
     "sdd-sync": {
+        "8d2c639db5281f14f3f1e5a5311129202bb694882a7ad025e4c1d9485f82aa3a",
         "9e1ec8a78aee383badc524307d0cd8e2b14e7397442065aae6e2dc5c493785ae",
         "a6ea26b5d0d16617a94742ed48df4370cb72444bdbe301f5e280e07fbb49782d",
         "bc873b8d758c60091da732accbee7c773b2b29a1a6e21ec0369bc8132ba687c2",

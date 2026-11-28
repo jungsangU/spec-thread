@@ -37,7 +37,7 @@ stateDiagram-v2
 
 ## Team 발행에 사용되는 로컬 기록
 
-Codex와 Claude Code의 `sdd-develop`은 세션에서 처음 새 Work Item을 만들기 전 원본 프로젝트의 개발자 프로필을 확인한다. 프로필이 비어 있으면 닉네임을 한 번 묻고 생략할 수 있다. Work Item 생성 시 설정된 UUID와 표시 이름을 기록하며, 최초 개발 진입과 완료 시각도 Core가 기록한다.
+Codex와 Claude Code에서 `sdd-develop` 또는 `sdd-init`이 새 Work Item을 만들기 전 원본 프로젝트의 담당자 등록을 확인한다. 등록된 담당자가 없으면 “이 프로젝트의 Work Item에 기록할 담당자 이름 또는 닉네임을 입력해 주세요.”라고 화면에 직접 묻고 답변을 저장한 뒤 진행한다. 빈 답 또는 생략은 새 Work Item을 시작하지 않는다. 생성 시 설정된 UUID와 표시 이름을 기록하며, 최초 개발 진입과 완료 시각도 Core가 기록한다.
 
 작업을 시작할 때 `start --context`로 요청 배경·목적·요건·제약을 남긴다. 완료 계획의 `development_context`에는 실제 구현 방식과 결과를 남긴다. Direct는 `complete` 계획에, Isolated는 원본 통합 계획의 `completion`에 둔다. 저장 필드와 기존 프로젝트 호환 범위는 [Baseline 데이터 모델](01-artifact-model.md)을 따른다.
 

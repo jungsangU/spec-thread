@@ -18,7 +18,7 @@
 
 ## Runtime과 복제
 
-원본 Baseline은 기존 위치·스키마를 유지한다. 기본 Runtime은 원본의 형제 `.spec-thread-runtime/<정규화된 원본 경로 SHA256>/`이며, `mode isolated --runtime-root ABS`로 외부 절대 경로를 지정할 수 있다. 원본 내부·원본의 조상·다른 프로젝트 등록은 거부한다. 기존 Runtime 이력을 묵시적으로 이동하지 않는다. 안정적인 원본 관리 잠금은 형제 `.spec-thread-locks/<project hash>/`에 두어 Runtime 설정 변경과도 경쟁하지 않게 한다.
+원본 Baseline은 기존 위치·스키마를 유지한다. Isolated의 기본 작업 Runtime은 원본의 형제 `.spec-thread-runtime/<정규화된 원본 경로 SHA256>/`이며, `mode isolated --runtime-root ABS`로 외부 절대 경로를 지정할 수 있다. 원본 내부·원본의 조상·다른 프로젝트 등록은 거부한다. 기존 격리 작업 Runtime 이력은 기존 경로에 보존한다. 관리·발행·통합 잠금은 대상 프로젝트의 `.specify/.spec-thread-local/`에 두며, Git과 Workspace 복제에서 제외한다. Direct 작업과 담당자 등록은 이 프로젝트 로컬 경로를 사용한다.
 
 | 위치 | 내용·보존 |
 | --- | --- |

@@ -228,9 +228,10 @@ def main(argv=None):
             from .team_snapshot import snapshot
             print(json.dumps(snapshot(root), ensure_ascii=False))
             return 0
-        if (workspaces.runtime_path(root)/'transaction.json').exists() and not(args.command=='workspace' and args.action=='recover'):
-            workspaces.recover(root)
-        if (workspaces.runtime_path(root)/'workspaces.json').exists():workspaces.prune_dead_workers(root)
+        if workspaces.config(root)['mode'] == 'isolated':
+            if (workspaces.runtime_path(root)/'transaction.json').exists() and not(args.command=='workspace' and args.action=='recover'):
+                workspaces.recover(root)
+            if (workspaces.runtime_path(root)/'workspaces.json').exists():workspaces.prune_dead_workers(root)
         if args.command == 'mode':
             require_project(root)
             print(json.dumps(workspaces.mode(root,args.mode,runtime_root=args.runtime_root,limits={key:value for key,value in {'resolution_attempts':args.resolution_attempts,'resolution_seconds':args.resolution_seconds}.items() if value is not None} or None,exclude=args.exclude)));return 0
@@ -289,6 +290,14 @@ def main(argv=None):
             print(fingerprint(root, args.paths))
         elif args.command == "start":
             require_project(root, scope=args.features)
+            if developer_profile(root) is None and sys.stdin.isatty():
+                while developer_profile(root) is None:
+                    try:
+                        set_developer_profile(root, str(uuid7()), input('담당자 이름 또는 닉네임을 입력하세요: '))
+                    except ValueError as error:
+                        if '담당자 이름' not in str(error):
+                            raise
+                        print(error, file=sys.stderr)
             identifier = str(uuid7())
             context = read_plan(args.context) if args.context else None
             if args.discovery:

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import json
 from uuid import UUID
 
-from .concurrency import metadata_transaction, runtime_path
+from .concurrency import local_state_path, metadata_transaction, runtime_path
 from .baseline import mapping, read_records, validate, validate_work_item
 
 FILENAME = "work-items.yaml"
@@ -15,7 +15,7 @@ def work_timestamp():
 def developer_profile(root):
     from .workspaces import load
 
-    return load(runtime_path(root) / "developer-profile.json")
+    return load(local_state_path(root) / "developer-profile.json")
 
 
 @metadata_transaction
@@ -23,15 +23,33 @@ def set_developer_profile(root, identifier, name):
     from .baseline import nonempty
     from .workspaces import save
 
-    profile = {"id": str(UUID(identifier)), "name": nonempty(name.strip(), "developer.name")}
-    save(runtime_path(root) / "developer-profile.json", profile)
+    name = nonempty(name.strip(), "담당자 이름")
+    if name.casefold() in {"pass", "skip", "건너뛰기", "생략"}:
+        raise ValueError("담당자 이름 또는 닉네임을 입력하세요. 생략할 수 없습니다.")
+    profile = {"id": str(UUID(identifier)), "name": name}
+    save(local_state_path(root) / "developer-profile.json", profile)
     return profile
 
 
 def capture_developer(root, item):
     profile = developer_profile(root)
+    if profile is None:
+        raise ValueError('담당자 이름이 등록되지 않았습니다. ./specthread profile 로 담당자 이름을 등록한 뒤 새 Work Item을 시작하세요.')
+    item["developer"] = profile
+
+
+@metadata_transaction
+def migrate_developer_profile(root):
+    if developer_profile(root) is not None:
+        return
+    from .workspaces import load
+
+    try:
+        profile = load(runtime_path(root) / "developer-profile.json")
+    except PermissionError:
+        return
     if profile is not None:
-        item["developer"] = profile
+        set_developer_profile(root, profile["id"], profile["name"])
 
 
 def read_plan(path):

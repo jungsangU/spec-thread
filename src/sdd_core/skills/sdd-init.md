@@ -12,6 +12,8 @@ Run only on explicit user request from the target project root. Verify the offic
 
 ## Isolated routing
 
+If this initialization flow is about to create a Work Item, including pending Discovery with `start --discovery`, check `python3 .specify/sdd-core developer-profile-status` from the original project first. If no assignee is registered, ask in plain chat, “이 프로젝트의 Work Item에 기록할 담당자 이름 또는 닉네임을 입력해 주세요.” Show the complete question, with no skip choice. Wait for a nonblank name, generate a UUID with `python3 .specify/sdd-core uuid`, and register the name with `python3 .specify/sdd-core developer-profile UUID NAME` using safe argument passing. If the user declines, pause the new Work Item. Reuse an existing profile; never infer a name. Initial analysis by itself can proceed without creating a Work Item.
+
 Inspect mode before writes. Global initial Discovery/bootstrap at origin is allowed only with no active work. If already inside a registered Workspace/candidate, keep every native read/edit/command and official Feature path there in the SAME agent session and obey the sdd-develop entry proof; never independently create another Work Item. Adding a new Feature during isolated development uses its pending discovery Work Item and first READY scope binding, not origin writes. Shared managed Markdown/source maps use Core CAS commands. Unknown tool permissions or natural Hook origin linkage blocks isolated entry.
 
 ## Guided intake

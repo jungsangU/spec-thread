@@ -216,6 +216,9 @@ def setup(root, action, agent, *, yes=False, check=None, ask=input, emit=print, 
                                        'spec_kit_version': SPEC_KIT, 'check': command}))
     from .workspaces import mode
     if selected_mode is not None:mode(root,selected_mode)
+    if action == 'update':
+        from .work_items import migrate_developer_profile
+        migrate_developer_profile(root)
     emit('완료했습니다. 사용하는 AI의 새 세션을 이 프로젝트에서 열어 주세요.')
     if skip_quality:
         emit('Core·Skill·Baseline 검사 완료. 앱 테스트·빌드 검사는 실행하지 않았습니다.')

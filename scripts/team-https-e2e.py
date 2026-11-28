@@ -27,6 +27,7 @@ from test_lifecycle_gates import A, LifecycleGateTest
 
 def main():
     fixture = LifecycleGateTest()
+    fixture.register_fixture_developer = False
     fixture.setUp()
     try:
         fixture.write("specs/a/spec.md", "# a\n[Shared](../../basis.md)\n\n- **FR-001**: 공식 요구사항 확인\n- **SL-001**: 재시도 규칙을 유지\n")
