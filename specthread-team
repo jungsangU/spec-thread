@@ -24,7 +24,7 @@ def runtime_python(runtime):
     return runtime / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-def install(runtime, data):
+def install(runtime):
     frontend = ROOT / "team/frontend"
     npm = shutil.which("npm")
     if not npm:
@@ -33,7 +33,7 @@ def install(runtime, data):
     run(npm, "run", "build", cwd=frontend)
     if not runtime_python(runtime).is_file():
         venv.create(runtime, with_pip=True)
-    run(str(runtime_python(runtime)), "-m", "pip", "install", str(ROOT / "team"), str(ROOT / "sync"))
+    run(str(runtime_python(runtime)), "-m", "pip", "install", str(ROOT / "team"))
     print("Team 설치 완료. python3 specthread-team start 로 시작하세요.")
 
 
@@ -72,15 +72,13 @@ def has_pm(database):
 
 def main():
     parser = argparse.ArgumentParser(description="SpecThread Team 로컬 설치 및 실행")
-    parser.add_argument("action", choices=("install", "start", "publish"))
+    parser.add_argument("action", choices=("install", "start"))
     parser.add_argument("--data-dir", type=Path, default=ROOT / "team-data")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--cert", type=Path)
     parser.add_argument("--key", type=Path)
-    parser.add_argument("--http", action="store_true", help="이 PC에서만 HTTP로 실행 또는 발행")
-    parser.add_argument("--project", type=Path, default=Path.cwd())
-    parser.add_argument("-m", "--message")
+    parser.add_argument("--http", action="store_true", help="이 PC에서만 HTTP로 실행")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         for name in ("python3.14", "python3.13", "python3.12", "python3.11"):
@@ -91,7 +89,7 @@ def main():
     if not 1 <= args.port <= 65535:
         parser.error("--port는 1~65535여야 합니다.")
     if args.http and (args.action == "install" or args.host != "127.0.0.1" or args.cert or args.key):
-        parser.error("--http는 로컬 start 또는 publish에서만 사용하며 HTTPS 옵션과 함께 쓸 수 없습니다.")
+        parser.error("--http는 로컬 start에서만 사용하며 HTTPS 옵션과 함께 쓸 수 없습니다.")
     if bool(args.cert) != bool(args.key) or (args.host != "127.0.0.1" and not args.cert):
         parser.error("공유 서버는 --host와 일치하는 --cert 및 --key를 지정하세요.")
     if args.action != "start" and (args.cert or args.host != "127.0.0.1"):
@@ -100,7 +98,7 @@ def main():
     runtime = data / "runtime"
     if args.action == "install":
         data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        install(runtime, data)
+        install(runtime)
         return
     python = runtime_python(runtime)
     if not python.is_file():
@@ -110,21 +108,6 @@ def main():
     else:
         cert, key = (args.cert.resolve(strict=True), args.key.resolve(strict=True)) if args.cert else certificate(data)
         url = f"https://localhost:{args.port}"
-    if args.action == "publish":
-        project = args.project.resolve(strict=True)
-        if data.is_relative_to(project):
-            raise ValueError("Team 데이터 폴더를 원본 프로젝트 밖에 지정하세요 (--data-dir).")
-        project_id = run(str(python), str(project / ".specify/sdd-core"), "--root", str(project), "project-id",
-                         stdout=subprocess.PIPE, text=True).stdout.strip()
-        mode = "-http" if args.http else ""
-        pending = data / f"pending-{project_id}-{args.port}{mode}.json"
-        command = [str(python), "-m", "specthread_sync.cli", "--project", str(project),
-                   "--team", url, "--project-id", project_id, "--pending", str(pending)]
-        command.extend(["--local-http"] if args.http else ["--ca", str(cert)])
-        if args.message:
-            command.extend(["-m", args.message])
-        run(*command)
-        return
     database = data / "team.sqlite"
     command = [str(python), "-c", "from specthread_team.cli import main; raise SystemExit(main())",
                "--database", str(database)]
@@ -143,7 +126,7 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except KeyboardInterrupt:
+    except (EOFError, KeyboardInterrupt):
         sys.exit(130)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit("Team: {}".format(error))

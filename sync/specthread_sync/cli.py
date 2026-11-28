@@ -88,7 +88,7 @@ def _save_pending(path, payload):
             staged.unlink(missing_ok=True)
 
 
-def main(argv=None):
+def main(argv=None, *, token=None):
     parser = argparse.ArgumentParser(prog="specthread-sync")
     parser.add_argument("--project", type=Path, default=Path.cwd())
     parser.add_argument("--team", required=True, help="Configured HTTPS Team URL")
@@ -110,7 +110,8 @@ def main(argv=None):
         url = f"{team}/api/projects/{args.project_id}"
         if args.token_file and args.token_file.resolve().is_relative_to(root):
             raise ValueError("The token file must be outside the project")
-        token = args.token_file.read_text(encoding="utf-8").strip() if args.token_file else getpass("Publisher token: ")
+        if token is None:
+            token = args.token_file.read_text(encoding="utf-8").strip() if args.token_file else getpass("Publisher token: ")
         if not token:
             raise ValueError("Publisher token is empty")
         if pending.exists():

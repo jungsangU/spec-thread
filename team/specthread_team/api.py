@@ -298,6 +298,26 @@ def create_app(database, *, local_http=False):
             ).mappings().all()
         return [dict(row) for row in rows]
 
+    @app.post("/api/projects/{project_id}/connect-local")
+    def connect_local(project_id: UUID, data: ProjectLabel, session: Session = None):
+        project = str(project_id)
+        with write_transaction(engine) as connection:
+            caller = _session_user(connection, session, pm=True)
+            lifecycle = connection.exec_driver_sql(
+                "SELECT lifecycle FROM project_state WHERE project_id=?", (project,),
+            ).scalar_one_or_none()
+            if lifecycle is None:
+                register_project(connection, project)
+                connection.exec_driver_sql("INSERT INTO project_labels VALUES(?, ?)", (project, data.label.strip()))
+            elif lifecycle != "connected":
+                raise HTTPException(409, "Project is disconnected or archived")
+            if connection.exec_driver_sql("SELECT 1 FROM publishers WHERE project_id=?", (project,)).scalar_one_or_none():
+                raise HTTPException(409, "Project already has a Publisher")
+            token = secrets.token_urlsafe(32)
+            connection.exec_driver_sql("INSERT INTO publishers VALUES (?, ?, ?)",
+                                       (project, caller.id, _secret_hash(token)))
+        return {"token": token}
+
     @app.put("/api/projects/{project_id}/lifecycle")
     def update_lifecycle(project_id: UUID, data: ProjectLifecycle, session: Session = None):
         project = str(project_id)

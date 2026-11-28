@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import os
+import runpy
 import socket
 import ssl
 from statistics import median
@@ -89,20 +90,31 @@ def exercise_server(project_root, project, work, developer):
                     if local_http:
                         assert client.get("/api/session", headers={"Host": "external.example"}).status_code == 400
                     client.post("/api/session", json={"username": "pm", "password": "temporary-test-password"}).raise_for_status()
-                    client.put(target).raise_for_status()
+                    child_env = {**os.environ, "SPEC_THREAD_CACHE": str(root / "client-cache")}
+                    if local_http:
+                        generate = runpy.run_path(str(REPOSITORY / "specthread"))["app_launcher_bytes"]
+                        launcher = project_root / "specthread"
+                        launcher.write_bytes(generate(Path(sys.executable)))
+                        launcher.chmod(0o755)
+                        connected = subprocess.run([str(launcher), "connect", "--team", url], input="\ntemporary-test-password\n",
+                                                   capture_output=True, text=True, timeout=20, env=child_env, cwd=project_root)
+                        assert connected.returncode == 0, connected.stderr
+                        assert client.post(target + "/connect-local", json={"label": "fixture"}).status_code == 409
+                        command = [str(launcher), "publish"]
+                    else:
+                        client.put(target).raise_for_status()
+                        result = client.put(target + f"/publisher/{pm}").raise_for_status().json()
+                        token = root / "token"
+                        token.write_text(result["token"], encoding="utf-8")
+                        token.chmod(0o600)
+                        command = [sys.executable, "-m", "specthread_sync.cli", "--project", str(project_root),
+                                   "--team", url, "--project-id", project, "--token-file", str(token),
+                                   "--pending", str(root / "pending.json"), "--ca", str(cert)]
                     member = client.post("/api/users", json={"username": "developer", "password": "temporary-member-password"}).raise_for_status().json()["id"]
                     client.put(target + f"/members/{member}").raise_for_status()
                     client.put(target + f"/developers/{developer}/{member}").raise_for_status()
-                    result = client.put(target + f"/publisher/{pm}").raise_for_status().json()
-                    token = root / "token"
-                    token.write_text(result["token"], encoding="utf-8")
-                    token.chmod(0o600)
-                    command = [sys.executable, "-m", "specthread_sync.cli", "--project", str(project_root),
-                               "--team", url, "--project-id", project,
-                               "--token-file", str(token), "--pending", str(root / "pending.json")]
-                    command.extend(["--local-http"] if local_http else ["--ca", str(cert)])
                     start = monotonic()
-                    first = subprocess.run(command, text=True, capture_output=True)
+                    first = subprocess.run(command, text=True, capture_output=True, env=child_env, cwd=project_root)
                     first_elapsed = monotonic() - start
                     assert first.returncode == 0, first.stderr
                     rows = client.get(target + "/records", params={"query": "발행 parser"}).raise_for_status().json()
@@ -114,7 +126,7 @@ def exercise_server(project_root, project, work, developer):
                     assert not {"gate_results", "command", "evidence"} & record.keys()
                     assert client.get(target + "/records", params={"query": "재시도 규칙"}).raise_for_status().json()[0]["kind"] == "special_logic"
                     assert client.get(target + "/records", params={"query": "중앙 저장소"}).raise_for_status().json()[0]["kind"] == "decision"
-                    unchanged = subprocess.run(command, check=True, text=True, capture_output=True)
+                    unchanged = subprocess.run(command, check=True, text=True, capture_output=True, env=child_env, cwd=project_root)
                     assert unchanged.stdout.strip() == "No changes to publish"
                     copy_database(database, root / "backup.sqlite")
                     copy_database(root / "backup.sqlite", root / "recovered.sqlite")
@@ -139,7 +151,7 @@ def exercise_server(project_root, project, work, developer):
 
                         with ThreadPoolExecutor(max_workers=8) as pool:
                             start = monotonic()
-                            publication = pool.submit(subprocess.run, command, check=True, capture_output=True)
+                            publication = pool.submit(subprocess.run, command, check=True, capture_output=True, env=child_env, cwd=project_root)
                             samples = list(pool.map(read, range(48)))
                             publication.result()
                             elapsed = monotonic() - start

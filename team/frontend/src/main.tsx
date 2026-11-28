@@ -85,7 +85,10 @@ function Avatar({ person }: { person: Developer }) {
 function WorkDetails({ work }: { work: WorkRow }) {
   const [open, setOpen] = useState(false);
   return <details className="work-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary><strong>{workTitle(work)}</strong><span>{work.developer?.name ?? "수행자 기록 없음"} · {formatDate(work.completed_at)}</span></summary>
+    <summary>
+      {work.developer && <Avatar person={work.developer} />}
+      <span className="work-heading"><strong>{workTitle(work)}</strong><small>{work.developer?.name ?? "수행자 기록 없음"} · {formatDate(work.completed_at)}</small></span>
+    </summary>
     <dl>
       <div><dt>프로젝트</dt><dd>{projectName(work.project)}</dd></div>
       <div><dt>개발 시작</dt><dd>{formatDate(work.started_at)}</dd></div>
@@ -249,6 +252,7 @@ function App() {
   }
 
   if (!signed) return <main className="login">
+    <div className="login-office" aria-hidden="true" />
     <form onSubmit={login}>
       <h1>SpecThread Team</h1>
       <label>아이디<input name="username" autoComplete="username" required /></label>
@@ -271,19 +275,20 @@ function App() {
     </aside>
     <main className="main">
       <header className="top">
-        <div><p>SpecThread Team</p><h1>{view === "Home" ? "Living Team Office" : view}</h1></div>
+        <h1>{view === "Home" ? "Living Team Office" : view}</h1>
         <div className="top-actions"><form role="search" onSubmit={search}><input aria-label="통합 검색" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="발행 기록 검색" /><button aria-label="검색">⌕</button></form>
           <Button type="button" variant="outline" onClick={() => setView("알림")}>알림</Button></div>
       </header>
       {error && <p role="alert" className="error">{error}</p>}
       {view === "Home" && <div className="office-grid">
-        <section>
+        <section className="office-column">
+          <figure className="office-frame">
           <div className="office" aria-label="발행 이력을 재현하는 사무실">
             {people.slice(0, seats.length).map((developer, index) => {
               const count = work.filter((entry) => entry.developer?.id === developer.id && completedSince(entry, today)).length;
               return <button type="button" key={developer.id}
                 style={{ left: `${seats[index][0]}%`, top: `${seats[index][1]}%`, animationDelay: `-${index * 2}s` }}
-                onClick={() => setSelected(developer.id)}
+                onClick={() => setSelected(selected === developer.id ? null : developer.id)} aria-pressed={selected === developer.id}
                 data-activity={index < 3 ? "typing" : index === 3 ? "coffee" : index === 6 ? "rest" : "walking"}
                 className={`actor ${celebrations.includes(developer.id) ? "celebrate" : ""}`}>
                 <span className="label">{developer.name}<small>오늘 {count}건</small></span><Avatar person={developer} />
@@ -291,7 +296,8 @@ function App() {
               </button>;
             })}
           </div>
-          <p className="caption">발행 이력 재현 · 최근 발행 {formatDate(projects[0]?.published_at)}</p>
+          <figcaption className="caption"><span>발행 이력 재현</span><span>최근 발행 {formatDate(projects[0]?.published_at)}</span></figcaption>
+          </figure>
           {person && <section className="panel actor-detail" aria-label="개발자 요약">
             <Avatar person={person} /><div><h2>{person.name}</h2><p>오늘 {personWork.filter((entry) => completedSince(entry, today)).length}건 · 이번 주 {personWork.filter((entry) => completedSince(entry, monday)).length}건</p>
             <p>{[...new Set(personWork.map((entry) => projectName(entry.project)))].join(" · ")}</p></div>
@@ -299,11 +305,14 @@ function App() {
           </section>}
         </section>
         <aside className="office-side">
-          <section className="metrics panel"><div><span>오늘 완료</span><strong>{todayCount}건</strong></div><div><span>참여 프로젝트</span><strong>{projects.length}개</strong></div></section>
+          <section className="metrics panel" aria-label="발행 이력 통계"><div><span>오늘 완료</span><strong>{todayCount}<small>건</small></strong></div><div><span>참여 프로젝트</span><strong>{projects.length}<small>개</small></strong></div></section>
           <section className="panel recent">
             <h2>최근 개발 결과</h2>
             {work.slice(0, 5).map((entry) => <WorkDetails key={entry.id} work={entry} />)}
-            {!work.length && <p>발행된 완료 기록이 없습니다.</p>}
+            {!work.length && <div className="office-empty">
+              <p>발행된 완료 기록이 없습니다.</p>
+              {session?.is_pm && !projects.length && <Button type="button" variant="outline" onClick={() => setView("Settings")}>프로젝트 연결</Button>}
+            </div>}
             {!!work.length && <button type="button" onClick={() => setView("Dashboard")}>전체 개발 이력</button>}
           </section>
         </aside>

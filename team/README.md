@@ -11,7 +11,7 @@ python3 specthread-team install
 python3 specthread-team start
 ```
 
-설치 명령이 화면 빌드와 전용 Python 환경, Team·Sync 패키지를 준비합니다. 기본 HTTPS 실행은 OpenSSL로 로컬 인증서를 준비합니다. 시작 명령은 첫 실행에만 PM 계정 `pm`의 비밀번호를 묻습니다. [https://localhost:8443](https://localhost:8443)에서 로그인하고, 종료할 때는 터미널에서 `Ctrl+C`를 누릅니다. 로컬에서 만든 인증서라 브라우저가 신뢰 확인을 요청할 수 있습니다.
+설치 명령이 화면 빌드와 Team 서버 전용 Python 환경을 준비합니다. 기본 HTTPS 실행은 OpenSSL로 로컬 인증서를 준비합니다. 시작 명령은 첫 실행에만 PM 계정 `pm`의 비밀번호를 묻습니다. [https://localhost:8443](https://localhost:8443)에서 로그인하고, 종료할 때는 터미널에서 `Ctrl+C`를 누릅니다. 로컬에서 만든 인증서라 브라우저가 신뢰 확인을 요청할 수 있습니다.
 
 PM 비밀번호는 4~512자입니다. 길이가 범위를 벗어나거나 확인 입력과 다르면 이유를 표시한 뒤 다시 입력받습니다. `Ctrl+C`로 계정 설정을 취소할 수 있습니다.
 
@@ -19,19 +19,30 @@ PM 비밀번호는 4~512자입니다. 길이가 범위를 벗어나거나 확인
 
 ```sh
 python3 specthread-team start --http
-# HTTP로 실행한 Team에 같은 PC에서 수동 발행
-python3 specthread-team publish --http --project /path/to/app
 ```
 
 HTTP는 `127.0.0.1` 전용입니다. 다른 PC와 공유할 때는 HTTPS를 사용합니다.
 
-DB와 인증서는 기본 `team-data/`에 저장합니다. 설치와 실행에 같은 `--data-dir`을 지정하면 별도 폴더를 사용할 수 있습니다. 방금 만든 Team에 같은 PC에서 발행하려면 Settings에서 원본 프로젝트 UUID를 등록하고 Publisher를 지정한 뒤 아래 명령을 실행합니다. 발행 토큰은 터미널에 입력합니다. 시작 시 `--port`를 바꿨다면 발행에도 같은 포트를 지정합니다.
+DB와 인증서는 기본 `team-data/`에 저장합니다. 설치와 실행에 같은 `--data-dir`을 지정하면 별도 폴더를 사용할 수 있습니다.
+
+## 기존 SpecThread 프로젝트 연결
+
+Team을 실행한 상태에서 **SpecThread를 설치하거나 업데이트한 앱 프로젝트 폴더**에서 연결과 발행을 진행합니다.
 
 ```sh
-python3 specthread-team publish --project /path/to/app
+./specthread connect  # 앱당 한 번
+./specthread publish # 완료 이력을 올릴 때마다
 ```
 
-프로젝트 UUID는 앱 폴더에서 `.specify/sdd-core project-id`로 확인합니다. 다른 PC에서 팀원과 접속을 공유할 때는 같은 설치 명령을 사용한 뒤, 서버 이름과 일치하는 HTTPS 인증서를 지정해 시작합니다.
+`connect`에서 Team PM 로그인 정보를 한 번 입력하면 앱 UUID 확인, 프로젝트 등록, PM의 Publisher 지정이 이어서 진행됩니다. 발행 인증은 앱 밖의 사용자 캐시에 저장합니다. Windows에서는 앱 폴더에서 `python specthread connect`와 `python specthread publish`를 사용합니다.
+
+기본 주소는 `http://127.0.0.1:8443`입니다. Team을 다른 주소에서 실행했다면 연결할 때 `--team 주소`를 지정합니다. 사설 HTTPS 인증서를 쓰는 경우 `--ca 인증서경로`를 함께 지정합니다. 발행은 연결한 주소를 재사용합니다. 이미 다른 Publisher가 지정된 프로젝트는 기존 연결을 보존하며 Settings에서 관리합니다.
+
+개발자 이름과 캐릭터를 발행 이력에서 확인하려면 새 Work Item을 만들기 전에 앱 폴더에서 `python3 .specify/sdd-core developer-profile UUID 이름`으로 로컬 프로필을 설정합니다. Team Settings에서 그 UUID를 팀 계정과 연결할 수 있습니다. 이전 Work Item에 수행자 기록이 없으면 그 이력은 수행자 미기록으로 표시됩니다.
+
+Team에는 수동 발행한 공식 완료 이력이 표시됩니다. 완료 이력이 아직 없으면 프로젝트를 연결해도 개발 결과 목록은 비어 있을 수 있습니다.
+
+다른 PC에서 팀원과 접속을 공유할 때는 같은 설치 명령을 사용한 뒤, 서버 이름과 일치하는 HTTPS 인증서를 지정해 시작합니다.
 
 ```sh
 python3 specthread-team start --host 0.0.0.0 --cert /path/cert.pem --key /path/key.pem

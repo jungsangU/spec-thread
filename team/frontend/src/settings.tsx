@@ -95,6 +95,8 @@ export function Settings({ projects, pm, appearance, refresh }: { projects: Proj
     </section>
     <section className="panel">
       <h2>{pm ? "프로젝트 등록" : "프로젝트 등록 요청"}</h2>
+      {pm && <p>로컬 앱 폴더에서 <code>./specthread connect</code>를 실행해 프로젝트를 연결할 수 있습니다.</p>}
+      <p>이 화면에서 등록하려면 앱 프로젝트 폴더에서 <code>python3 .specify/sdd-core project-id</code>로 UUID를 확인하세요.</p>
       <form onSubmit={register}>
         <label>프로젝트 UUID<input name="id" required /></label>
         <label>프로젝트 이름<input name="label" required maxLength={120} /></label>
@@ -130,7 +132,7 @@ export function Settings({ projects, pm, appearance, refresh }: { projects: Proj
             <button type="submit" name="action" value="publisher">Publisher 지정 및 토큰 발급</button>
           </div>
         </form>
-        {token && <label>새 발행 토큰<input value={token} readOnly autoComplete="off" /></label>}
+        {token && <label>새 발행 토큰<input value={token} readOnly autoComplete="off" /><span>로컬에서 발행 명령을 실행할 때 터미널에 이 토큰을 입력하세요.</span></label>}
       </section>
       <section className="panel">
         <h2>프로젝트 연결 및 보관</h2>

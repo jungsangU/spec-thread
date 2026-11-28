@@ -2,9 +2,7 @@
 
 Sync는 Publisher의 명시적 실행으로 등록된 Original Project의 공식 기록만 전송합니다. Core가 제공하는 읽기 전용 스냅샷을 사용합니다. Monitor나 Team 서버 패키지를 로컬에 설치할 필요가 없습니다.
 
-Team과 같은 PC에서 발행하는 경우 [Team 로컬 설치](../team/README.md)에 Sync가 포함되어 있으므로 `python3 specthread-team publish --project /path/to/app`을 사용합니다. 아래는 다른 PC의 Team 서버에 발행하는 Publisher가 Sync만 설치하는 방법입니다.
-
-Team을 로컬 HTTP로 실행했다면 발행에도 `--http`를 붙입니다. Sync CLI를 직접 쓸 때는 `--local-http --team http://127.0.0.1:8443`을 지정합니다.
+일반 사용은 SpecThread를 설치하거나 업데이트한 **앱 폴더**에서 `./specthread connect`와 `./specthread publish`로 진행합니다. [앱 연결 가이드](../team/README.md#기존-specthread-프로젝트-연결)를 참고하세요. 아래는 Publisher가 별도 토큰으로 Sync CLI를 직접 사용하는 방법입니다. 로컬 HTTP에는 `--local-http --team http://127.0.0.1:8443`을 사용합니다.
 
 ```sh
 python3.11 -m pip install ./sync

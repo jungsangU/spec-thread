@@ -38,4 +38,4 @@ Team은 FastAPI, React·TypeScript, SQLite WAL, SQLAlchemy, Alembic, SQLite FTS5
 
 [Team 설치와 운영](../../team/README.md) · [Sync 발행 CLI 및 스킬](../../sync/README.md)
 
-기본 로컬 경로는 `python3 specthread-team install`과 `python3 specthread-team start`다. 기존 SpecThread 설치와 독립적으로 전용 환경과 화면을 준비한다. 기본 서버는 루프백 HTTPS로 시작한다. `start --http`와 `publish --http`는 같은 PC의 `127.0.0.1`에서 인증서 없이 사용할 수 있다. 공유 서버는 호스트와 HTTPS 인증서를 명시해 시작한다. Docker는 선택 경로다.
+Team 서버는 `python3 specthread-team install`과 `python3 specthread-team start`로 관리한다. 기본 서버는 루프백 HTTPS로 시작하고 `start --http`는 같은 PC의 `127.0.0.1`에서 인증서 없이 사용한다. 공유 서버는 호스트와 HTTPS 인증서를 명시한다. 앱 프로젝트의 SpecThread 설치·업데이트는 별도의 Sync 도구를 준비한다. 연결과 발행은 앱 폴더의 `./specthread connect` 및 `./specthread publish`에서 실행하며 인증과 보류 요청은 앱 밖의 사용자 캐시에 둔다. Docker는 선택 경로다.
