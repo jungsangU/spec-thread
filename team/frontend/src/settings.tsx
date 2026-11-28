@@ -112,7 +112,7 @@ export function Settings({ projects, pm, appearance, refresh }: { projects: Proj
         <h2>사용자 계정 추가</h2>
         <form onSubmit={createAccount}>
           <label>아이디<input name="username" required maxLength={100} /></label>
-          <label>초기 비밀번호<input name="password" type="password" autoComplete="new-password" required minLength={12} /></label>
+          <label>초기 비밀번호 (4~512자)<input name="password" type="password" autoComplete="new-password" required minLength={4} maxLength={512} /></label>
           <button className="primary">계정 추가</button>
         </form>
       </section>

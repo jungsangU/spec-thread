@@ -63,9 +63,17 @@ def install_accounts(connection):
     collaboration.install(connection)
 
 
+def validate_password(password):
+    if len(password) < 4:
+        raise ValueError("비밀번호는 4자 이상이어야 합니다.")
+    if len(password) > 512:
+        raise ValueError("비밀번호는 512자 이하여야 합니다.")
+
+
 def create_user(connection, username, password, *, pm=False):
-    if not username or len(username) > 100 or not 12 <= len(password) <= 512:
-        raise ValueError("Username and a password of 12–512 characters are required")
+    if not username or len(username) > 100:
+        raise ValueError("아이디는 1~100자여야 합니다.")
+    validate_password(password)
     salt = secrets.token_bytes(16)
     identifier = str(uuid4())
     connection.exec_driver_sql(

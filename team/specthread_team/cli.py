@@ -2,11 +2,12 @@
 import argparse
 from getpass import getpass
 from pathlib import Path
+import sys
 
 from sqlalchemy.exc import IntegrityError
 import uvicorn
 
-from .api import create_app, create_user
+from .api import create_app, create_user, validate_password
 from .operations import copy_database
 from .publications import create_storage, write_transaction
 from .schema import ensure_schema, upgrade_database
@@ -54,9 +55,20 @@ def main(argv=None):
         uvicorn.run(create_app(args.database, local_http=args.http), host=args.host, port=args.port,
                     ssl_certfile=args.cert, ssl_keyfile=args.key, access_log=False, proxy_headers=not args.http)
         return 0
-    password = getpass("PM password: ")
-    if getpass("Repeat password: ") != password:
-        parser.error("Passwords do not match")
+    try:
+        while True:
+            password = getpass("PM 비밀번호 (4~512자): ")
+            try:
+                validate_password(password)
+            except ValueError as error:
+                print(f"{error} 다시 입력해 주세요.", file=sys.stderr)
+                continue
+            if getpass("PM 비밀번호 확인: ") == password:
+                break
+            print("비밀번호 확인이 일치하지 않습니다. 처음부터 다시 입력해 주세요.", file=sys.stderr)
+    except (EOFError, KeyboardInterrupt):
+        print("\nPM 계정 설정을 취소했습니다.", file=sys.stderr)
+        return 130
     engine = create_storage(args.database)
     try:
         ensure_schema(engine)

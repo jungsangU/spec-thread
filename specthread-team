@@ -130,7 +130,9 @@ def main():
                "--database", str(database)]
     if not has_pm(database):
         print("처음 실행합니다. PM 계정 pm의 비밀번호를 설정하세요.", flush=True)
-        run(*command, "create-pm", "pm")
+        result = subprocess.run([*command, "create-pm", "pm"])
+        if result.returncode:
+            return result.returncode
     if args.host == "127.0.0.1" and not args.cert:
         print("브라우저에서 {} 에 접속하세요.".format(url), flush=True)
     print("Ctrl+C로 종료합니다.", flush=True)
@@ -140,7 +142,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except KeyboardInterrupt:
         sys.exit(130)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
