@@ -136,6 +136,8 @@ AI와 설계 작업을 시작할 때는 [AGENTS.md](AGENTS.md)를 먼저 읽고 
 
 [SpecThread Monitor](monitor/README.md)는 지정한 Worktree의 작업, Gate, 산출물과 연결한 에이전트 이벤트를 로컬에서 관측합니다.
 
+[SpecThread Team](team/README.md)은 별도 HTTPS 서버에서 공식 개발 이력과 협업 정보를 조회하게 합니다. [SpecThread Sync](sync/README.md)는 Publisher가 명시적으로 실행할 때만 공식 기록을 Team으로 발행합니다. 통합 계약과 검증 범위는 [Team 설계](docs/design/team.md)에서 확인할 수 있습니다.
+
 설계 1.2의 대상 중심 분석·최소 충분 테스트·변경분 정합성·문서 최소 수정과 실제 검증 한계는 [2차 효율화 검증](docs/validation/scoped-development-review.md)을 참고하세요.
 
 ### 독립 개발과 순차 반영

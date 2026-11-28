@@ -10,6 +10,7 @@
 | 프로젝트 분석·Feature 확정 | [초기 분석과 Discovery](03-analysis-standard.md) | 요구·기존 시스템 → Discovery·공식 자료·Baseline |
 | 개발 요청과 완료 | [Work Item 개발](04-artifact-lifecycle.md) | 요청·Feature → 코드·테스트·작업 이력 |
 | 직접 수정한 코드 정합화 | [외부 변경 Sync](reconciliation.md) | 비교 근거·변경·승인 → 정합화·검증 결과 |
+| Team 수동 발행 설계 확인 | [Team 및 Sync](team.md) | 완료 기록 → 중앙 개발 지식과 협업 |
 | Core 교체 후 버전 정렬 | [버전 동기화](version-sync.md) | 로컬 버전·승인 계획 → 메타데이터·Gate |
 | 검증 결과를 Git에 반영 | [Git·세션 운영](08-git-integration.md) | 변경·증거 → 사용자 검토와 반영 |
 

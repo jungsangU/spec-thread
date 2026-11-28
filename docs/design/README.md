@@ -27,6 +27,7 @@
 | Git·협업 | [08 Git·세션 운영](08-git-integration.md) | 대상 Git 반영, 병렬 세션 책임·제외 범위, 제품 브랜치·PR·CI·설계 릴리즈 |
 | 제품 구현 절차 | [구현·설계 대조 반복](implementation-standard.md) | 구현·테스트·원문 재대조·누락 보완의 반복과 완료 증거 |
 | 개발 관측 | [SpecThread Monitor](monitor.md) | 사용자 실행형 읽기 전용 관측, 이벤트·화면 및 입력 한도 |
+| 개발 지식 협업 | [SpecThread Team 및 Sync](team.md) | 로컬과 중앙의 책임, 수동 발행, 복원, 화면 및 운영 설계 |
 | 인수 검증 | [PoC·MVP 인수 기준](acceptance.md) | P01~P24 시나리오, 수집 증거와 통과 기준. 실제 진행 상태는 백로그 |
 
 ## 결정과 진행 상태

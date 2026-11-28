@@ -2,6 +2,12 @@
 
 버전은 Harness 설계의 Major.Minor를 뜻한다. Core 배포 버전과 공식 Spec Kit 버전은 별도로 관리한다.
 
+## 미배포
+
+- SpecThread Team과 Sync의 독립 설치, Single Publisher 수동 발행, Publication 복원 및 협업 흐름을 추가했다.
+- Core는 선택 개발자 프로필, 프로젝트 영구 UUID, Work Item 시각과 개발 맥락을 기록하고 공식 발행용 읽기 경로를 제공한다. 기존 Gate와 완료 조건을 유지한다.
+- 발행 범위는 사용자 후속 결정에 따라 필수 구조화 정보로 한정했다. 적용 범위와 인수 결과는 [Team 검증 보고서](docs/validation/team-review.md)에 정리했다.
+
 ## 2.0
 
 - 사용자 Major 선택. Decision 18~38: Direct/Isolated, 동일 세션 사본 개발과 로컬 FIFO 순차 통합을 확정했다.
