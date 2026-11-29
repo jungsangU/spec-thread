@@ -1,25 +1,89 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 
 type Developer = { id: string; name: string; appearance?: number | null };
 type Pose = "idle" | "walk" | "type" | "coffee" | "rest" | "cheer";
 type Direction = "left" | "right" | "front" | "back";
 type Point = readonly [number, number];
 
-const looks = [
-  ["#50332e", "#f3bd8d", "#3f8b7b", 0],
-  ["#372f40", "#e6a679", "#a85761", 1],
-  ["#936139", "#ffcc9e", "#467396", 0],
-  ["#47312a", "#b97a57", "#e0a450", 2],
-  ["#664234", "#efb488", "#715c8e", 1],
-  ["#463735", "#cc8d68", "#627f49", 0],
-  ["#533830", "#ffca98", "#b35644", 2],
-  ["#695447", "#df9c76", "#376971", 1],
+const sheets = [
+  { file: "/office-sprites.webp", matte: true, grounds: [323, 688, 1050, 1424] },
+  { file: "/office-sprites-bob.webp", matte: false, grounds: [326, 692, 1053, 1430] },
+  { file: "/office-sprites-curls.webp", matte: false, grounds: [326, 692, 1053, 1430] },
 ] as const;
+
+const appearances = [
+  { character: 0, tint: [0, 0, 0] },
+  { character: 1, tint: [0, 0, 0] },
+  { character: 2, tint: [0, 0, 0] },
+  { character: 0, tint: [32, 12, -19] },
+  { character: 1, tint: [36, -10, 8] },
+  { character: 2, tint: [1, -22, -25] },
+  { character: 0, tint: [28, -16, -19] },
+  { character: 1, tint: [-12, 11, -14] },
+] as const;
+
+const sources = new Map<string, Promise<HTMLImageElement>>();
+const atlases = new Map<number, Promise<HTMLCanvasElement>>();
+
+function appearanceAt(index: number) {
+  return appearances[index] ?? appearances[0];
+}
+
+function atlasFor(index: number) {
+  const cached = atlases.get(index);
+  if (cached) return cached;
+  const { character, tint } = appearanceAt(index);
+  const sheet = sheets[character];
+  let source = sources.get(sheet.file);
+  if (!source) {
+    source = new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = sheet.file;
+    });
+    sources.set(sheet.file, source);
+  }
+
+  const processed = source.then((image) => {
+    const atlas = document.createElement("canvas");
+    atlas.width = image.naturalWidth;
+    atlas.height = image.naturalHeight;
+    const ctx = atlas.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(image, 0, 0);
+    if (!sheet.matte && tint.every((value) => value === 0)) return atlas;
+    const pixels = ctx.getImageData(0, 0, atlas.width, atlas.height);
+    const [red, green, blue] = tint;
+    const isJacket = [
+      (r: number, g: number, b: number) => r - g >= -4 && r - g <= 21 && g - b > 12 && g - b < 58,
+      (r: number, g: number, b: number) => g - r > 8 && b - g > 5,
+      (r: number, g: number, b: number) => b - g > 8 && r - g > 10,
+    ][character];
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const [r, g, b] = [pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]];
+      if (sheet.matte) {
+        const tone = Math.min(r, g, b);
+        const chroma = Math.max(r, g, b) - tone;
+        // Remove the neutral matte from this atlas while retaining warm highlights.
+        pixels.data[i + 3] = tone > 205 && chroma < 22 ? Math.max(0, (239 - tone) * 7) : 255;
+      }
+      if (pixels.data[i + 3] && r > 62 && r < 203 && isJacket(r, g, b)) {
+        pixels.data[i] = r + red;
+        pixels.data[i + 1] = g + green;
+        pixels.data[i + 2] = b + blue;
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    return atlas;
+  });
+  atlases.set(index, processed);
+  return processed;
+}
 
 function appearanceFor(person: Developer) {
   let seed = 0;
   for (const char of person.id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
-  return person.appearance ?? seed % looks.length;
+  return person.appearance ?? seed % appearances.length;
 }
 
 const Sprite = memo(function Sprite({ index, pose = "idle", direction = "front", frame = 0 }: {
@@ -29,81 +93,38 @@ const Sprite = memo(function Sprite({ index, pose = "idle", direction = "front",
   useEffect(() => {
     const ctx = sprite.current?.getContext("2d");
     if (!ctx) return;
-    const [hair, skin, shirt, cut] = looks[index] ?? looks[0];
-    const outline = "#493b36";
+    const cycle = [0, 1, 0, 2][frame % 4];
     const side = direction === "left" || direction === "right";
-    const back = direction === "back";
-    const stride = pose === "walk" ? [0, 2, 0, -2][frame % 4] : 0;
-    const rise = pose === "walk" && stride !== 0 ? 1 : 0;
-    const seated = pose === "rest" || pose === "type";
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, 28, 32);
-    const pixel = (x: number, y: number, w: number, h: number, fill: string) => {
-      ctx.fillStyle = fill;
-      ctx.fillRect(x, y, w, h);
-    };
-
-    pixel(7, 30, 14, 1, "#65452d65");
-    pixel(9, 29, 10, 3, "#65452d45");
-    if (direction === "left") ctx.setTransform(-1, 0, 0, 1, 28, 0);
-    ctx.translate(0, (seated ? 3 : 0) - rise);
-
-    const footY = seated ? 27 : 29;
-    for (const [foot, swing] of [[10, stride], [15, -stride]]) {
-      const x = side ? foot + swing : foot;
-      const lift = !side && swing > 0 ? 1 : 0;
-      pixel(x, footY - 5 - lift, 4, 6, "#525563");
-      pixel(x - 1, footY - lift, side ? 6 : 5, 2, outline);
-      pixel(x, footY - lift, 3, 1, "#887064");
-    }
-
-    pixel(9, 17, 10, 9, outline);
-    pixel(10, 18, 8, 7, shirt);
-    pixel(10, 23, 8, 2, "#2929212c");
-    pixel(11, 18, 5, 1, "#fff2b666");
-
-    const reaching = pose === "type";
-    const raised = pose === "cheer";
-    const leftArm = raised ? 12 : reaching ? 13 + frame % 2 : 19 + stride / 2;
-    const rightArm = raised ? 12 : reaching ? 14 - frame % 2 : pose === "coffee" && frame < 2 ? 15 : 19 - stride / 2;
-    for (const [x, y] of [[7, leftArm], [18, rightArm]]) {
-      pixel(x, y, 3, 6, outline);
-      pixel(x + 1, y + 1, 2, 4, shirt);
-      pixel(x + 1, reaching || raised ? y : y + 4, 2, 2, skin);
-    }
-
-    const headY = pose === "rest" ? 2 : 0;
-    pixel(9, 6 + headY, 10, 11, outline);
-    pixel(7, 9 + headY, 14, 6, outline);
-    pixel(10, 7 + headY, 8, 9, back ? hair : skin);
-    pixel(8, 10 + headY, 12, 4, back ? hair : skin);
-    pixel(8, 8 + headY, 12, 3, hair);
-    pixel(10, 6 + headY, 8, 3, hair);
-    pixel(10, 7 + headY, 6, 1, "#ffdb9a55");
-    pixel(8, 10 + headY, side ? 4 : 2, cut === 1 ? 6 : 3, hair);
-    if (cut === 1 || back) pixel(18, 10 + headY, 2, 6, hair);
-    if (cut === 2) {
-      pixel(11, 4 + headY, 6, 3, hair);
-      pixel(12, 4 + headY, 3, 1, "#ffdb9a55");
-    }
-    if (back) {
-      pixel(9, 9 + headY, 2, 4, "#ffe3a32c");
-      pixel(11, 8 + headY, 5, 2, "#ffe3a32c");
-      pixel(17, 10 + headY, 2, 5, "#36251d4a");
-      pixel(11, 15 + headY, 6, 1, "#36251d4a");
-      if (cut !== 1) pixel(12, 16 + headY, 4, 2, skin);
-    } else {
-      pixel(side ? 17 : 11, 11 + headY, 1, pose === "rest" ? 1 : 2, outline);
-      if (!side) pixel(16, 11 + headY, 1, pose === "rest" ? 1 : 2, outline);
-      pixel(side ? 18 : 13, 14 + headY, 2, 1, "#b36c56");
-    }
-    if (pose === "coffee") {
-      pixel(19, rightArm + 2, 4, 4, outline);
-      pixel(19, rightArm + 2, 3, 3, "#fff4c9");
-    }
+    let row = side ? 1 : direction === "back" ? 2 : 0;
+    let column = pose === "walk" ? cycle : 0;
+    if (pose === "cheer") [row, column] = [0, 3];
+    if (pose === "coffee") [row, column] = [1, 3];
+    if (pose === "type") [row, column] = [2, 3];
+    if (pose === "rest") [row, column] = [3, side ? 1 : 0];
+    let cancelled = false;
+    void atlasFor(index).then((atlas) => {
+      if (cancelled) return;
+      const cellWidth = atlas.width / 4;
+      const x = cellWidth * column;
+      const grounds = sheets[appearanceAt(index).character].grounds;
+      const ratio = atlas.height / 1448;
+      const ground = grounds[row] * ratio;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, 112, 128);
+      ctx.imageSmoothingEnabled = true;
+      if (direction === "left") ctx.setTransform(-1, 0, 0, 1, 112, 0);
+      const lift = pose === "walk" && frame % 2 === 1 ? 2 : 0;
+      const typing = pose === "type";
+      const shift = typing ? 4 + frame % 2 : 0;
+      const top = typing ? 14 : 10;
+      const height = typing ? 105 : 116;
+      ctx.drawImage(atlas, x, Math.max(0, ground - 330 * ratio), cellWidth, 330 * ratio,
+        8 + shift, top - lift, 96, height);
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [index, direction, pose, frame]);
 
-  return <canvas ref={sprite} className="avatar" width={28} height={32} aria-hidden="true" />;
+  return <canvas ref={sprite} className="avatar" width={112} height={128} aria-hidden="true" />;
 });
 
 export function Avatar({ person }: { person: Developer }) {
@@ -193,8 +214,15 @@ export function Office({ people, selected, celebrations, counts, onSelect }: {
       const { x, y, pose, direction } = scene(track, poseTime, celebrate);
       const frame = pose === "walk" || pose === "type" || pose === "coffee" ? Math.floor((actorTime ?? 0) / 125) % 4 : 0;
       const count = counts.get(person.id) ?? 0;
+      // The chair stays in the room art. Clip the actor only where their lower
+      // sprite passes behind the chair, then reveal it sideways into the aisle.
+      const chairEdge = track.pose !== "type" ? 0
+        : x === track.home[0] ? 100 : Math.max(0, 50 + (track.home[0] + 2.2 - x) * 13);
+      const style = { left: x + "%", top: y + "%", zIndex: 1 + Math.round(y),
+        "--chair-edge": chairEdge + "%" } as CSSProperties;
       return <button type="button" className="actor" key={person.id} data-activity={pose}
-        aria-pressed={selected === person.id} style={{ left: x + "%", top: y + "%", zIndex: 1 + Math.round(y) }}
+        aria-pressed={selected === person.id} style={style}
+        data-behind-chair={chairEdge > 0 ? "true" : undefined}
         onClick={() => onSelect(person.id)}
         onFocus={() => setHeld({ id: person.id, elapsed })} onBlur={() => setHeld(null)}>
         <span className="label">{person.name}<small>오늘 {count}건</small></span>

@@ -135,6 +135,7 @@ def _delete_archived_project(connection, project):
     connection.exec_driver_sql(
         "DELETE FROM official_search WHERE rowid IN (SELECT record_number FROM official_records WHERE project_id=?)", (project,),
     )
+    connection.exec_driver_sql("DELETE FROM developer_nicknames WHERE identity LIKE ?", (project + ":%",))
     for table in ("bookmarks", "collaboration", "acknowledgements", "developer_links", "registration_requests",
                   "publishers", "memberships", "project_labels", "restoration_audit", "publication_changes",
                   "work_item_identity", "official_records", "publications", "project_state"):
@@ -172,6 +173,10 @@ class ProjectLifecycle(BaseModel):
 
 class DeletionConfirmation(BaseModel):
     project_id: UUID
+
+
+class DeveloperNickname(BaseModel):
+    nickname: str = Field(max_length=80)
 
 
 class Appearance(BaseModel):
@@ -423,7 +428,7 @@ def create_app(database, *, local_http=False):
             )
         return {"token": token}
 
-    @app.put("/api/projects/{project_id}/developers/{profile_id}/{user_id}")
+    @app.put("/api/projects/{project_id}/developers/{profile_id}/{user_id:uuid}")
     def link_developer(project_id: UUID, profile_id: UUID, user_id: UUID, session: Session = None):
         project, profile, account = str(project_id), str(profile_id), str(user_id)
         with write_transaction(engine) as connection:
@@ -437,7 +442,41 @@ def create_app(database, *, local_http=False):
                 """INSERT INTO developer_links VALUES (?, ?, ?) ON CONFLICT(project_id, profile_id)
                    DO UPDATE SET user_id=excluded.user_id""", (project, profile, account),
             )
+            profile_identity = f"{project}:{profile}"
+            connection.exec_driver_sql(
+                """INSERT INTO developer_nicknames (identity, nickname)
+                   SELECT ?, nickname FROM developer_nicknames WHERE identity=?
+                   ON CONFLICT(identity) DO NOTHING""", (account, profile_identity),
+            )
+            connection.exec_driver_sql("DELETE FROM developer_nicknames WHERE identity=?", (profile_identity,))
         return {"linked": True}
+
+    @app.put("/api/projects/{project_id}/developers/{profile_id}/nickname")
+    def set_developer_nickname(project_id: UUID, profile_id: UUID, data: DeveloperNickname, session: Session = None):
+        project, profile = str(project_id), str(profile_id)
+        nickname = data.nickname.strip()
+        if any(ord(char) < 32 or ord(char) == 127 for char in nickname):
+            raise HTTPException(422, "Nickname must fit on one line")
+        with write_transaction(engine) as connection:
+            _session_user(connection, session, pm=True)
+            _require_access(connection, project, session)
+            if not connection.exec_driver_sql(
+                """SELECT 1 FROM official_records WHERE project_id=? AND kind='work_item'
+                   AND json_extract(content, '$.developer.id')=? LIMIT 1""", (project, profile),
+            ).scalar_one_or_none():
+                raise HTTPException(404, "Developer profile not found")
+            account = connection.exec_driver_sql(
+                "SELECT user_id FROM developer_links WHERE project_id=? AND profile_id=?", (project, profile),
+            ).scalar_one_or_none()
+            identity = account or f"{project}:{profile}"
+            if nickname:
+                connection.exec_driver_sql(
+                    """INSERT INTO developer_nicknames VALUES (?, ?)
+                       ON CONFLICT(identity) DO UPDATE SET nickname=excluded.nickname""", (identity, nickname),
+                )
+            else:
+                connection.exec_driver_sql("DELETE FROM developer_nicknames WHERE identity=?", (identity,))
+        return {"nickname": nickname or None}
 
     @app.get("/api/projects/{project_id}/publication-state")
     def publication_state(project_id: UUID, authorization: Authorization = None):
@@ -478,6 +517,12 @@ def create_app(database, *, local_http=False):
                 """SELECT d.profile_id, d.user_id, a.appearance FROM developer_links d
                    LEFT JOIN avatar_preferences a ON a.user_id=d.user_id WHERE d.project_id=?""", (project,),
             )}
+            nicknames = dict(connection.exec_driver_sql(
+                """SELECT identity, nickname FROM developer_nicknames
+                   WHERE identity LIKE ? OR identity IN (
+                       SELECT user_id FROM developer_links WHERE project_id=?
+                   )""", (project + ":%", project),
+            ).all())
             acknowledged = set(connection.exec_driver_sql(
                 "SELECT target_id FROM acknowledgements WHERE project_id=?", (project,),
             ).scalars())
@@ -500,9 +545,12 @@ def create_app(database, *, local_http=False):
         result = []
         for row in rows:
             content = json.loads(row.content)
-            link = links.get(content.get("developer", {}).get("id"))
+            profile = (content.get("developer") or {}).get("id")
+            link = links.get(profile)
+            identity = link.user_id if link else f"{project}:{profile}"
             result.append({"kind": row.kind, "id": row.record_id, "content": content,
                            "developer_account": link.user_id if link else None,
+                           "developer_nickname": nicknames.get(identity),
                            "developer_appearance": link.appearance if link else None,
                            "acknowledged": row.kind == "work_item" and row.record_id in acknowledged,
                            "publication": provenance.get(row.record_id)})

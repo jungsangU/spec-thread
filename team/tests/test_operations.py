@@ -39,7 +39,7 @@ class MigrationTest(unittest.TestCase):
         self.addCleanup(upgraded.dispose)
         upgrade_database(upgraded)
         self.assertEqual(self.revision(self.engine), "0001_initial")
-        self.assertEqual(self.revision(upgraded), "0002_project_lifecycle")
+        self.assertEqual(self.revision(upgraded), "0003_developer_nicknames")
         with upgraded.connect() as connection:
             status = connection.exec_driver_sql("SELECT lifecycle FROM project_state WHERE project_id=?", (self.project,)).scalar_one()
             self.assertEqual(status, "connected")

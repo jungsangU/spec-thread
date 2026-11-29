@@ -96,7 +96,7 @@ export function Settings({ projects, pm, appearance, refresh }: { projects: Proj
     {message && <p role="status">{message}</p>}
     {section === "appearance" && <section className="panel">
       <h2>사무실 캐릭터</h2>
-      <div className="person-buttons">{Array.from({ length: 8 }, (_, index) =>
+      <div className="person-buttons appearance-choices">{Array.from({ length: 8 }, (_, index) =>
         <button type="button" key={index} aria-label={`캐릭터 ${index + 1}`} aria-pressed={appearance === index}
           onClick={() => void run(() => request("/api/session/appearance", "PUT", { appearance: index }))}>
           <AppearancePreview index={index} />

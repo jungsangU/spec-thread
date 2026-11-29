@@ -24,6 +24,8 @@
 
 pip의 SSL 오류 이후 사용자가 동의하면 기본 PyPI 호스트인 pypi.org와 files.pythonhosted.org의 인증서 검사를 건너뛰고 다운로드를 한 번 다시 시도한다. `--ssl-trust`로 처음부터 지정하거나 비대화형으로 다시 실행할 수 있다. 해당 설정은 이 설치의 pip 프로세스에만 적용한다.
 
+Team의 로컬 설치는 기본적으로 `--ssl-trust`를 적용한다. 설치 중 pip가 pypi.org와 files.pythonhosted.org의 인증서 검사를 건너뛴다. 검사하려면 `python3 specthread-team install --no-ssl-trust`를 실행한다.
+
 출력은 공식 Spec Kit 프로젝트 연동, Harness 네이티브 Skill, 기존 Project·Skill 버전 표식, Baseline 일곱 파일과 프로젝트 실행 파일·설치 설정이다. 새 설치는 아직 분석되지 않은 빈 Baseline을 만들며 UUID·READY·PASS를 추정하지 않는다. 업데이트는 기존 기록을 유지한다.
 
 | 위치 | 소유와 목적 |

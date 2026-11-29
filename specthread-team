@@ -24,7 +24,7 @@ def runtime_python(runtime):
     return runtime / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-def install(runtime):
+def install(runtime, ssl_trust=True):
     frontend = ROOT / "team/frontend"
     npm = shutil.which("npm")
     if not npm:
@@ -33,7 +33,8 @@ def install(runtime):
     run(npm, "run", "build", cwd=frontend)
     if not runtime_python(runtime).is_file():
         venv.create(runtime, with_pip=True)
-    run(str(runtime_python(runtime)), "-m", "pip", "install", str(ROOT / "team"))
+    pip_options = ["--trusted-host", "pypi.org", "--trusted-host", "files.pythonhosted.org"] if ssl_trust else []
+    run(str(runtime_python(runtime)), "-m", "pip", "install", *pip_options, str(ROOT / "team"))
     print("Team 설치 완료. python3 specthread-team start 로 시작하세요.")
 
 
@@ -79,7 +80,14 @@ def main():
     parser.add_argument("--cert", type=Path)
     parser.add_argument("--key", type=Path)
     parser.add_argument("--http", action="store_true", help="이 PC에서만 HTTP로 실행")
+    tls = parser.add_mutually_exclusive_group()
+    tls.add_argument("--ssl-trust", dest="ssl_trust", action="store_true", default=None,
+                     help="설치 시 pip의 기본 PyPI 호스트 인증서 검사 건너뛰기 (기본값)")
+    tls.add_argument("--no-ssl-trust", dest="ssl_trust", action="store_false",
+                     help="설치 시 pip의 PyPI 호스트 인증서 검사 사용")
     args = parser.parse_args()
+    if args.action != "install" and args.ssl_trust is not None:
+        parser.error("--ssl-trust 및 --no-ssl-trust는 install에서 사용하세요.")
     if sys.version_info < (3, 11):
         for name in ("python3.14", "python3.13", "python3.12", "python3.11"):
             candidate = shutil.which(name)
@@ -98,7 +106,7 @@ def main():
     runtime = data / "runtime"
     if args.action == "install":
         data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        install(runtime)
+        install(runtime, ssl_trust=args.ssl_trust is not False)
         return
     python = runtime_python(runtime)
     if not python.is_file():

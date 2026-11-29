@@ -118,6 +118,47 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.admin.request("DELETE", url, json={"project_id": project}).status_code, 200)
         self.assertEqual(self.member.get(url + "/records").status_code, 404)
 
+    def test_pm_nickname_follows_linked_profiles_without_changing_publications(self):
+        projects = [self.project(), self.project()]
+        profiles = [str(uuid4()) for _ in range(3)]
+        def publish_developers(project, url, people):
+            self.admin.put(f"{url}/members/{self.developer}").raise_for_status()
+            headers = self.token(url, self.pm)
+            records = [{"kind": "project", "id": project, "content": {"project_id": project}}]
+            for profile, name in people:
+                work = str(uuid4())
+                records.append({"kind": "work_item", "id": work, "content": {
+                    "id": work, "status": "completed", "declared_features": [], "actual_features": [],
+                    "developer": {"id": profile, "name": name}, "validation": {"status": "passed", "gates": []},
+                }})
+            snapshot = {"project_id": project, "records": records}
+            state = self.publisher.get(url + "/publication-state", headers=headers).raise_for_status().json()
+            self.publisher.post(url + "/publications", headers=headers,
+                                json=build_package(snapshot, state, None)).raise_for_status()
+            return headers
+
+        project, url = projects[0]
+        headers = publish_developers(project, url, [(profiles[0], "원본 이름"), (profiles[1], "별개 개발자")])
+        other_project, other_url = projects[1]
+        publish_developers(other_project, other_url, [(profiles[2], "다른 이름")])
+        before = self.publisher.get(url + "/publication-state", headers=headers).json()
+        path = f"{url}/developers/{profiles[0]}/nickname"
+        nickname = {"nickname": "  팀 이름  "}
+        self.assertEqual(self.member.put(path, json=nickname).status_code, 403)
+        self.assertEqual(self.admin.put(path, json=nickname).raise_for_status().json(), {"nickname": "팀 이름"})
+        self.admin.put(f"{url}/developers/{profiles[1]}/nickname", json=nickname).raise_for_status()
+        self.admin.put(f"{url}/developers/{profiles[0]}/{self.developer}").raise_for_status()
+        self.admin.put(f"{other_url}/developers/{profiles[2]}/{self.developer}").raise_for_status()
+        def people(url):
+            return {row["content"]["developer"]["name"]: (row["developer_account"], row["developer_nickname"])
+                    for row in self.member.get(url + "/records").raise_for_status().json() if row["kind"] == "work_item"}
+        self.assertEqual(people(url), {"원본 이름": (self.developer, "팀 이름"), "별개 개발자": (None, "팀 이름")})
+        self.assertEqual(people(other_url), {"다른 이름": (self.developer, "팀 이름")})
+        self.admin.put(path, json={"nickname": ""}).raise_for_status()
+        self.assertEqual(people(other_url), {"다른 이름": (self.developer, None)})
+        self.assertEqual(people(url)["별개 개발자"], (None, "팀 이름"))
+        self.assertEqual(self.publisher.get(url + "/publication-state", headers=headers).json(), before)
+
 
 class SyncPayloadTest(unittest.TestCase):
     def test_http_requires_explicit_loopback_opt_in(self):

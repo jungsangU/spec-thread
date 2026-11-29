@@ -11,6 +11,7 @@ import "./style.css";
 
 type Project = { project_id: string; label: string | null; head: string | null; published_at: string | null };
 type Developer = { id: string; name: string; appearance?: number | null };
+type DisplayDeveloper = Developer & { profileId: string; originalName: string; nickname: string | null };
 type Work = {
   id: string;
   developer?: Developer;
@@ -22,8 +23,8 @@ type Work = {
   validation: { status: string; gates: { id: string; status: string }[] };
 };
 type Publication = { publisher: string; published_at: string };
-type RecordRow = { kind: string; id: string; content: Record<string, unknown>; developer_account?: string; developer_appearance?: number | null; acknowledged?: boolean; publication?: Publication; project: Project };
-type WorkRow = Work & { project: Project; acknowledged?: boolean; publication?: Publication };
+type RecordRow = { kind: string; id: string; content: Record<string, unknown>; developer_account?: string; developer_nickname?: string | null; developer_appearance?: number | null; acknowledged?: boolean; publication?: Publication; project: Project };
+type WorkRow = Omit<Work, "developer"> & { developer?: DisplayDeveloper; project: Project; acknowledged?: boolean; publication?: Publication };
 type View = "Home" | "Dashboard" | "Projects" | "Developers" | "Publications" | "Settings" | "Search" | "알림";
 type Session = { id: string; is_pm: boolean; appearance: number | null };
 const navigation = [
@@ -66,8 +67,14 @@ function projectName(project: Project) {
 
 function workRow(row: RecordRow): WorkRow {
   const work = row.content as unknown as Work;
-  const developer = work.developer && { ...work.developer,
-    id: row.developer_account || `${row.project.project_id}:${work.developer.id}`, appearance: row.developer_appearance };
+  const developer = work.developer && {
+    id: row.developer_account || `${row.project.project_id}:${work.developer.id}`,
+    profileId: work.developer.id,
+    originalName: work.developer.name,
+    name: row.developer_nickname || work.developer.name,
+    nickname: row.developer_nickname ?? null,
+    appearance: row.developer_appearance,
+  };
   return { ...work, developer, project: row.project, acknowledged: row.acknowledged, publication: row.publication };
 }
 
@@ -102,7 +109,8 @@ function WorkDetails({ work, preview = false }: { work: WorkRow; preview?: boole
     </summary>
     <dl className="work-meta">
       <div><dt>프로젝트</dt><dd>{projectName(work.project)}</dd></div>
-      <div><dt>개발 수행자</dt><dd>{work.developer?.name ?? "수행자 미기록"}</dd></div>
+      <div><dt>개발 수행자</dt><dd>{work.developer?.name ?? "수행자 미기록"}</dd>
+        {work.developer?.nickname && <dd>발행 당시 이름 {work.developer.originalName}</dd>}</div>
       <div><dt>개발 시작</dt><dd>{formatDate(work.started_at)}</dd></div>
       {work.publication && <div><dt>발행자</dt><dd>{work.publication.publisher} · {formatDate(work.publication.published_at)}</dd></div>}
     </dl>
@@ -117,6 +125,33 @@ function WorkDetails({ work, preview = false }: { work: WorkRow; preview?: boole
   </details>;
 }
 
+
+function NicknameForm({ nickname, save }: { nickname: string | null; save: (nickname: string) => Promise<void> }) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("nickname") ?? "");
+    setPending(true);
+    setMessage("");
+    setFailed(false);
+    try {
+      await save(value);
+      setMessage(value.trim() ? "닉네임을 저장했습니다." : "발행된 개발자 이름을 표시합니다.");
+    } catch {
+      setFailed(true);
+      setMessage("닉네임을 저장하지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setPending(false);
+    }
+  }
+  return <form className="nickname-form" onSubmit={submit}>
+    <label>팀 표시 닉네임<input name="nickname" maxLength={80} defaultValue={nickname ?? ""} placeholder="비워두면 발행된 이름 표시" disabled={pending} /></label>
+    <Button type="submit" disabled={pending}>닉네임 저장</Button>
+    {message && <p role={failed ? "alert" : "status"}>{message}</p>}
+  </form>;
+}
 
 function App() {
   const [session, setSession] = useState<Session>();
@@ -189,7 +224,7 @@ function App() {
     .map(workRow)
     .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")), [records]);
   const people = useMemo(() => {
-    const developers = new Map<string, Developer>();
+    const developers = new Map<string, DisplayDeveloper>();
     for (const row of work) if (row.developer && !developers.has(row.developer.id)) developers.set(row.developer.id, row.developer);
     return [...developers.values()];
   }, [work]);
@@ -208,6 +243,18 @@ function App() {
     (!review || Boolean(row.acknowledged) === (review === "checked")),
   );
   const keyFor = (row: WorkRow) => `${row.project.project_id}:${row.id}`;
+
+  async function saveNickname(project: string, developer: DisplayDeveloper, nickname: string) {
+    const result = await api<{ nickname: string | null }>(
+      `/api/projects/${project}/developers/${developer.profileId}/nickname`,
+      { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nickname }) },
+    );
+    const apply = (rows: RecordRow[]) => rows.map((row) => row.kind === "work_item" && workRow(row).developer?.id === developer.id
+      ? { ...row, developer_nickname: result.nickname } : row);
+    setRecords(apply);
+    setMatched(apply);
+    setRevision((current) => current + 1);
+  }
 
   async function acknowledgeSelected() {
     const groups = new Map<string, string[]>();
@@ -369,8 +416,13 @@ function App() {
       </section>}
       {view === "Developers" && <section className="panel developer-list">
         {!people.length && <p>발행된 개발자 기록이 없습니다.</p>}
-        <div className="person-buttons">{people.map((entry) => <button key={entry.id} aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}><Avatar person={entry} />{entry.name}</button>)}</div>
-        {person && <><h2>{person.name}</h2><div className="dashboard-filters">
+        <div className="person-buttons">{people.map((entry) => <button key={entry.id} aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}><Avatar person={entry} />{entry.name}
+          {entry.nickname && entry.nickname !== entry.originalName && <small>{entry.originalName}</small>}</button>)}</div>
+        {person && <><h2>{person.name}</h2>
+          <p>발행된 이름 {[...new Set(personWork.map((row) => row.developer?.originalName))].join(", ")}</p>
+          {session?.is_pm && personWork[0] && <NicknameForm key={person.id} nickname={person.nickname}
+            save={(nickname) => saveNickname(personWork[0].project.project_id, person, nickname)} />}
+          <div className="dashboard-filters">
           <label>프로젝트<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">전체</option>
             {projects.map((project) => <option key={project.project_id} value={project.project_id}>{projectName(project)}</option>)}</select></label>
           <label>완료 기간<select value={period} onChange={(event) => setPeriod(event.target.value)}><option value="">전체</option><option value="today">오늘</option><option value="week">이번 주</option><option value="month">이번 달</option></select></label>
