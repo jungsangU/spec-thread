@@ -44,7 +44,7 @@ Team을 실행한 상태에서 **SpecThread를 설치하거나 업데이트한 �
 
 Team의 **개발자** 화면에서 PM이 팀 표시 닉네임을 저장하거나 비울 수 있습니다. 닉네임은 중복 가능하며 발행된 원본 이름도 상세에서 확인할 수 있습니다. 여러 로컬 개발자 프로필을 설정에서 같은 Team 계정에 연결하면 프로젝트나 발행 이름이 달라도 같은 닉네임으로 표시됩니다. 연결하지 않은 프로필은 프로젝트별로 관리합니다.
 
-기존 Team DB는 닉네임 기능을 사용하기 전에 아래 [업데이트 절차](#폐쇄망-설치와-복구)로 옮겨야 합니다. 새 설치에서는 DB를 최신 버전으로 생성합니다.
+기존 Team은 종료한 뒤 최신 버전을 설치하고 평소처럼 시작하면 됩니다. 설치 명령이 DB 버전을 확인해 필요한 경우에만 `team-data`에 이전 버전을 백업하고 DB를 자동 업데이트합니다. 자동 업데이트에 실패하면 기존 DB를 보존하고 설치를 중단합니다.
 
 Team에는 수동 발행한 공식 완료 이력이 표시됩니다. 완료 이력이 아직 없으면 프로젝트를 연결해도 개발 결과 목록은 비어 있을 수 있습니다.
 
@@ -101,14 +101,4 @@ specthread-team --database ./team-data/recovered.sqlite restore ./team-data/back
 specthread-team --database ./team-data/team.sqlite update ./team-data/upgraded.sqlite
 ```
 
-기본 로컬 설치에서 기존 DB를 업데이트할 때는 Team을 종료하고 최신 버전을 설치한 뒤, 아래와 같이 새 DB를 만들어 교체합니다. 이전 DB는 별도의 파일에 보존합니다. 기존 데이터 폴더를 따로 지정했다면 경로를 맞춰 주세요.
-
-```sh
-team-data/runtime/bin/specthread-team --database team-data/team.sqlite update team-data/team.upgraded.sqlite &&
-test ! -e team-data/team.previous.sqlite &&
-mv team-data/team.sqlite team-data/team.previous.sqlite &&
-mv team-data/team.upgraded.sqlite team-data/team.sqlite &&
-python3 specthread-team start
-```
-
-서버 실행 중 백업도 SQLite 온라인 백업 API를 사용합니다. 전체 복구는 새 DB 파일로 만들고, 서버를 중지한 뒤 해당 파일로 재시작합니다. 업데이트는 원본을 보존한 채 새 복사본에 Alembic을 실행합니다. 반영하려면 서버를 중지한 상태에서 최종 복사본을 만들고 새 파일로 재시작합니다. 작업 중에 원본에 추가된 기록은 이전 복사본에 포함되지 않습니다. 앱과 별도로 보관한 TLS 파일과 실행 설정도 복구에 필요합니다. Publication 복원은 중앙 공식 기록만 해당 시점으로 되돌리며 협업 기록을 유지합니다.
+서버 실행 중 백업도 SQLite 온라인 백업 API를 사용합니다. 전체 복구는 새 DB 파일로 만들고, 서버를 중지한 뒤 해당 파일로 재시작합니다. 수동 운영의 `update` 명령은 원본을 보존한 채 새 복사본에 Alembic을 실행합니다. 반영하려면 서버를 중지한 상태에서 최종 복사본을 만들고 새 파일로 재시작합니다. 작업 중에 원본에 추가된 기록은 이전 복사본에 포함되지 않습니다. 앱과 별도로 보관한 TLS 파일과 실행 설정도 복구에 필요합니다. Publication 복원은 중앙 공식 기록만 해당 시점으로 되돌리며 협업 기록을 유지합니다.

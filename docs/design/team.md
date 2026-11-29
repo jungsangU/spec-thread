@@ -34,7 +34,7 @@ Home은 밝은 낮 시간대의 픽셀아트 사무실로 구성한다. Team은 
 
 Dashboard는 발행된 개발 맥락과 명시적 PM 확인을, Projects는 현재 Feature와 과거 Work Item·특이 로직·결정·Publication을 제공한다. Developers는 연결된 프로젝트별 이력을 보여 준다. 통합 검색과 협업은 프로젝트 접근 권한을 적용하며, PM 메모와 개인 북마크의 가시성을 각각 제한한다.
 
-Team은 FastAPI, React·TypeScript, SQLite WAL, SQLAlchemy, Alembic, SQLite FTS5를 사용한다. Vite 빌드 산출물은 Team에 포함한다. 직접 설치와 Docker, 외부망 없는 설치 자료를 제공한다. 실행 중 백업은 SQLite의 온라인 백업 API를 사용하고, 설정과 인증에 필요한 영속 데이터도 복구 대상에 포함한다. Publication 취소와 서버 전체 복구는 별도 작업이다.
+Team은 FastAPI, React·TypeScript, SQLite WAL, SQLAlchemy, Alembic, SQLite FTS5를 사용한다. Vite 빌드 산출물은 Team에 포함한다. 직접 설치와 Docker, 외부망 없는 설치 자료를 제공한다. 실행 중 백업은 SQLite의 온라인 백업 API를 사용하고, 설정과 인증에 필요한 영속 데이터도 복구 대상에 포함한다. 로컬 설치 명령은 패키지를 설치한 뒤 기존 DB를 확인하고 필요한 경우에만 백업한 뒤 트랜잭션으로 스키마를 갱신한다. 수동 운영의 업데이트 명령은 별도 DB 파일을 만든다. Publication 취소와 서버 전체 복구는 별도 작업이다.
 
 [Team 설치와 운영](../../team/README.md) · [Sync 발행 CLI 및 스킬](../../sync/README.md)
 

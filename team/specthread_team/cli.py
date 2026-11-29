@@ -4,13 +4,14 @@ from getpass import getpass
 from pathlib import Path
 import sys
 
-from sqlalchemy.exc import IntegrityError
+from alembic.script.revision import RevisionError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 import uvicorn
 
 from .api import create_app, create_user, validate_password
 from .operations import copy_database
 from .publications import create_storage, write_transaction
-from .schema import ensure_schema, upgrade_database
+from .schema import ensure_schema, prepare_local_database, upgrade_database
 
 
 def main(argv=None):
@@ -19,6 +20,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     pm = commands.add_parser("create-pm")
     pm.add_argument("username")
+    commands.add_parser("prepare-local")
     serve = commands.add_parser("serve")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8443)
@@ -29,6 +31,15 @@ def main(argv=None):
         copy = commands.add_parser(command)
         copy.add_argument("path", type=Path)
     args = parser.parse_args(argv)
+    if args.command == "prepare-local":
+        try:
+            backup = prepare_local_database(args.database)
+        except (OSError, ValueError, RuntimeError, RevisionError, SQLAlchemyError) as error:
+            print(f"Team DB 자동 업데이트에 실패했습니다. 기존 데이터는 보존했습니다. ({error})", file=sys.stderr)
+            return 1
+        if backup is not None:
+            print(f"Team DB를 업데이트했습니다. 이전 DB 백업 {backup}", flush=True)
+        return 0
     if args.command == "update":
         try:
             copy_database(args.database, args.path)

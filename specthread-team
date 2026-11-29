@@ -24,7 +24,12 @@ def runtime_python(runtime):
     return runtime / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-def install(runtime, ssl_trust=True):
+def team_command(python, database):
+    return [str(python), "-c", "from specthread_team.cli import main; raise SystemExit(main())",
+            "--database", str(database)]
+
+
+def install(runtime, database, ssl_trust=True):
     frontend = ROOT / "team/frontend"
     npm = shutil.which("npm")
     if not npm:
@@ -34,7 +39,10 @@ def install(runtime, ssl_trust=True):
     if not runtime_python(runtime).is_file():
         venv.create(runtime, with_pip=True)
     pip_options = ["--trusted-host", "pypi.org", "--trusted-host", "files.pythonhosted.org"] if ssl_trust else []
-    run(str(runtime_python(runtime)), "-m", "pip", "install", *pip_options, str(ROOT / "team"))
+    python = runtime_python(runtime)
+    run(str(python), "-m", "pip", "install", *pip_options, str(ROOT / "team"))
+    if database.is_file():
+        run(*team_command(python, database), "prepare-local")
     print("Team 설치 완료. python3 specthread-team start 로 시작하세요.")
 
 
@@ -104,9 +112,10 @@ def main():
         parser.error("--host, --cert, --key는 start에서 사용하세요.")
     data = args.data_dir.resolve()
     runtime = data / "runtime"
+    database = data / "team.sqlite"
     if args.action == "install":
         data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        install(runtime, ssl_trust=args.ssl_trust is not False)
+        install(runtime, database, ssl_trust=args.ssl_trust is not False)
         return
     python = runtime_python(runtime)
     if not python.is_file():
@@ -116,9 +125,7 @@ def main():
     else:
         cert, key = (args.cert.resolve(strict=True), args.key.resolve(strict=True)) if args.cert else certificate(data)
         url = f"https://localhost:{args.port}"
-    database = data / "team.sqlite"
-    command = [str(python), "-c", "from specthread_team.cli import main; raise SystemExit(main())",
-               "--database", str(database)]
+    command = team_command(python, database)
     if not has_pm(database):
         print("처음 실행합니다. PM 계정 pm의 비밀번호를 설정하세요.", flush=True)
         result = subprocess.run([*command, "create-pm", "pm"])

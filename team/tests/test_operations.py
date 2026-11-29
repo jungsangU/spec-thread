@@ -9,7 +9,7 @@ from alembic.runtime.migration import MigrationContext
 
 from specthread_team.operations import copy_database
 from specthread_team.publications import create_storage, register_project, write_transaction
-from specthread_team.schema import ensure_schema, migration_config, upgrade_database
+from specthread_team.schema import ensure_schema, migration_config, prepare_local_database, upgrade_database
 
 
 class MigrationTest(unittest.TestCase):
@@ -43,6 +43,33 @@ class MigrationTest(unittest.TestCase):
         with upgraded.connect() as connection:
             status = connection.exec_driver_sql("SELECT lifecycle FROM project_state WHERE project_id=?", (self.project,)).scalar_one()
             self.assertEqual(status, "connected")
+
+    def test_local_install_creates_one_backup_and_preserves_project(self):
+        backup = prepare_local_database(self.original)
+        self.assertIsNotNone(backup)
+        self.assertEqual(self.revision(self.engine), "0003_developer_nicknames")
+        with self.engine.connect() as connection:
+            self.assertEqual(connection.exec_driver_sql("SELECT project_id FROM project_state").scalar_one(), self.project)
+        archived = create_storage(backup)
+        self.addCleanup(archived.dispose)
+        self.assertEqual(self.revision(archived), "0001_initial")
+        self.assertIsNone(prepare_local_database(self.original))
+        self.assertEqual(list(self.path.glob("*.before-update-*.sqlite")), [backup])
+
+    def test_failed_local_upgrade_rolls_back_and_retains_backup(self):
+        def fail(connection, _config):
+            connection.exec_driver_sql("CREATE TABLE incomplete_migration (data TEXT)")
+            raise RuntimeError("injected migration failure")
+
+        with patch("specthread_team.schema._upgrade", side_effect=fail):
+            with self.assertRaisesRegex(RuntimeError, "injected"):
+                prepare_local_database(self.original)
+        self.assertEqual(self.revision(self.engine), "0001_initial")
+        self.assertEqual(len(list(self.path.glob("*.before-update-*.sqlite"))), 1)
+        with self.engine.connect() as connection:
+            self.assertIsNone(connection.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE name='incomplete_migration'"
+            ).scalar_one_or_none())
 
     def test_failed_update_leaves_the_backup_schema_intact(self):
         candidate = self.path / "candidate.sqlite"
