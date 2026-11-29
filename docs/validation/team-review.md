@@ -8,7 +8,7 @@
 - 기존 Local Monitor 29건 중 28건이 통과하고 플랫폼 전용 1건을 건너뛰었다. Monitor 소스에는 변경이 없다. HTTP 테스트 중 클라이언트 연결 종료로 BrokenPipe 로그가 발생했으며 테스트는 통과했다.
 - [Team 및 Sync 테스트](../../team/tests) 9건이 통과했다. 콘텐츠 해시·규격·필수 데이터 차단, 동시에 같은 기준으로 발행했을 때 단일 수락, 트랜잭션 롤백, Work Item 변경 차단, 재시도, Publisher 소속과 폐기, PM 권한, 댓글·메모·북마크·알림·확인, 철회 후 협업 보존, 프로젝트 재연결 및 보관 후 삭제, DB 업데이트와 실패 복구를 검사했다.
 - [HTTPS 종단 간 테스트](../../scripts/team-https-e2e.py)는 임시 프로젝트에서 Core Gate를 실제 실행하여 Work Item을 완료하고, 독립 Sync 프로세스와 TLS Team 서버에 연결한다. 공식 정보 검색, 재발행 무변경, 발행 복원과 재발행, 실행 중 SQLite 백업과 복구 파일 재개봉을 검사한다.
-- [Chrome 검사](../../team/frontend/tests/browser.mjs)는 실제 HTTPS Team에 로그인하고 완료 이력이 만든 캐릭터의 화면 좌표 변화, 개발자 상세 이동, 댓글 저장·문자열 렌더링 및 390px 화면 폭을 확인했다. [Living Team Office 실행 화면](team-office.png)의 데이터는 검증용 프로젝트에서 실제 완료 및 발행했다.
+- [Chrome 검사](../../team/frontend/tests/browser.mjs)는 실제 HTTPS Team에 로그인하고 완료 이력이 만든 캐릭터의 이동 좌표와 보행 프레임 변화, 동작 줄이기, 개발자 상세 이동, 댓글 저장·문자열 렌더링, 설정에서 선택한 외형의 사무실 반영과 기존 390px 화면 폭을 확인한다. 이번 디자인 개편에서는 같은 흐름을 로컬 HTTP로 재검증했다. [Living Team Office 실행 화면](team-office.png)의 데이터는 검증용 프로젝트에서 실제 완료 및 발행했다.
 - 직접 설치는 빌드한 Team 및 Sync wheel을 새 Python 3.11 환경에 `--no-index`로 설치하고 명령을 실행했다. Docker는 외부 네트워크가 없는 컨테이너에서 HTTPS 정적 화면과 SQLite 운영 명령을 확인했다.
 - 공식 설계 예시, Markdown 링크와 생성된 HTML의 일치 여부, TypeScript 검사와 Vite 빌드를 실행했다. [CI 작업](../../.github/workflows/product-ci.yml)을 추가했고 로컬에서 해당 경로를 실행했다. GitHub 원격 CI는 실행하지 않았다.
 
@@ -32,7 +32,7 @@
 | 49–52 | 공식 맥락과 검증 결과, 발행 출처, 현재 Feature·현재 특이 로직 및 과거 Work Item을 연결했다. 기존 산출물 형식별 상세 탐색은 일부다. |
 | 53–58 | PM 확인·메모, 댓글·답글·수정, 북마크, 계정 ID 멘션과 내부 알림을 API에서 확인했다. 화면은 개별 및 일괄 PM 확인, 멘션 선택과 내부 알림 이동을 제공한다. 전체 브라우저 조합 인수는 남아 있다. |
 | 59–60 | 한국어 부분 일치와 영문 혼합 검색, 발행 복원 뒤 결과 갱신을 API와 HTTPS 흐름에서 검사했다. |
-| 61–64 | 실제 발행 기반 완료 건수, 브라우저 캐릭터 이동과 상세 연결을 확인했다. 근무 상태·리뷰·진행률은 제외했다. 외형 선택과 타이핑·커피·수면의 CSS 연출을 추가했다. 원본 스프라이트 재사용에 따라 이 동작은 별도 프레임 애니메이션과 차이가 있다. |
+| 61–64 | 실제 발행 기반 완료 건수, 브라우저 캐릭터 이동과 상세 연결을 확인했다. 근무 상태·리뷰·진행률은 제외했다. 기존의 외형 선택을 유지하고 보행·타이핑·커피와 휴식에 개별 픽셀 자세를 적용했다. |
 | 65–68 | 프로젝트 조회·검색 격리, Publisher의 다른 프로젝트 토큰 사용 및 개발자의 복원 차단을 API에서 검사했다. |
 | 69–70 | 발행 필드와 세션·토큰 저장 경계를 확인하고 댓글을 React 텍스트로 렌더링한다. 교차 환경 로그 검사와 입력 공격 회귀의 전체 인수는 미실행이다. |
 | 71–75 | Python wheel 직접 설치, 망 차단 Docker HTTPS 실행, SQLite 온라인 백업과 복구 파일 확인을 실행했다. 대상 OS별 폐쇄망 설치 인수는 남아 있다. |
@@ -41,10 +41,10 @@
 
 ## 설계와 구현의 남은 차이
 
-- 화면은 React·TypeScript·Vite, Tailwind와 shadcn/ui 버튼을 사용한다. 사무실 배치와 픽셀 단위 연출은 별도 CSS에 둔다. [shadcn/ui Vite 설정](https://ui.shadcn.com/docs/installation/vite) · [Tailwind Vite 설정](https://tailwindcss.com/docs/installation/using-vite)
+- 화면은 React·TypeScript·Vite, Tailwind와 shadcn/ui 버튼을 사용한다. 사무실 배치와 장면의 프레임 처리는 Team 프런트엔드에 둔다. [shadcn/ui Vite 설정](https://ui.shadcn.com/docs/installation/vite) · [Tailwind Vite 설정](https://tailwindcss.com/docs/installation/using-vite)
 - 현재 공식 요구사항·특이 로직·설계 판단은 ID가 붙은 항목을 읽는다. 형식이 다른 구버전 산출물은 일부 정보가 비어 있을 수 있다. 상세 탐색과 일부 검색 필터·결과 연결이 남아 있다.
 - SQLite는 SQLAlchemy 연결·트랜잭션 위에서 SQL로 접근한다. 발행 이력, FTS5, 복원에는 명시 SQL을 썼으며 전 영역의 ORM 개체 매핑은 적용하지 않았다.
-- Living Team Office의 픽셀아트 배경은 시안을 바탕으로 새로 만들었다. Monitor 캐릭터 이미지를 Team에 포함하고 발행 기록에 따라 이동·완료 연출을 한다. 커피·타이핑·수면은 CSS 움직임과 장식 효과를 사용한다.
+- Living Team Office의 픽셀아트 배경은 시안을 바탕으로 새로 만들었다. Team의 별도 캐릭터가 발행된 완료 이력에 따라 등장한다. 사무실에는 여덟 자리가 있으며, 개편 후 Chrome 검증용 발행 프로젝트에는 등록된 개발자 한 명이 참여했다.
 - 로컬 소형 검증 데이터의 최초 발행은 0.215초였다. 두 계정의 조회 48회에서 중앙값은 9.94ms, 최대는 19.46ms였다. 조회와 재발행을 함께 수행한 구간은 0.207초였다. Core 전후 실제 에이전트 토큰·개발 시간, 대용량 검색·발행 지연 및 SQLite 증가량은 측정하지 않았다. 개별 테스트와 78개 시나리오의 인수 단위는 다르다.
 
 [Team 설치와 운영](../../team/README.md) · [Sync 발행](../../sync/README.md) · [Team 설계](../design/team.md)

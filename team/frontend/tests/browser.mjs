@@ -13,8 +13,21 @@ try {
   await page.getByRole("button", { name: "로그인" }).click();
   const actor = page.getByRole("button", { name: /한별.*오늘 1건/ });
   await actor.waitFor();
-  const before = await actor.evaluate((element) => getComputedStyle(element).transform);
-  await page.waitForFunction((transform) => getComputedStyle(document.querySelector(".actor")).transform !== transform, before);
+  await page.waitForFunction(() => document.querySelector(".actor")?.dataset.activity === "walk");
+  const before = await actor.evaluate((element) => ({
+    point: element.style.left + element.style.top, sprite: element.querySelector("canvas").toDataURL(),
+  }));
+  await page.waitForFunction((initial) => {
+    const element = document.querySelector(".actor");
+    return element?.dataset.activity === "walk"
+      && element.style.left + element.style.top !== initial.point
+      && element.querySelector("canvas").toDataURL() !== initial.sprite;
+  }, before);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => document.querySelector(".actor")?.dataset.activity === "type");
+  const still = await actor.evaluate((element) => [element.style.left, element.style.top, element.querySelector("canvas").toDataURL()]);
+  await page.waitForTimeout(400);
+  assert.deepEqual(await actor.evaluate((element) => [element.style.left, element.style.top, element.querySelector("canvas").toDataURL()]), still);
   await page.screenshot({ path: process.env.SPECTHREAD_TEAM_SCREENSHOT });
   await page.getByRole("button", { name: "개발 이력", exact: true }).click();
   await page.getByLabel("개발자 필터", { exact: true }).selectOption({ label: "한별" });
@@ -44,7 +57,29 @@ try {
   await page.getByRole("button", { name: "설정", exact: true }).click();
   await page.getByRole("button", { name: "계정과 권한", exact: true }).click();
   await page.getByRole("heading", { name: "프로젝트 접근과 발행 권한" }).waitFor();
-  console.log("PASS: Chrome sign-in, office movement, developer details, safe comment and mobile layout");
+  const memberPage = await browser.newPage({ ignoreHTTPSErrors: true });
+  await memberPage.emulateMedia({ reducedMotion: "reduce" });
+  await memberPage.goto(process.argv[2]);
+  await memberPage.getByRole("textbox", { name: "아이디" }).fill("developer");
+  await memberPage.getByLabel("비밀번호").fill("temporary-member-password");
+  const [loginResponse] = await Promise.all([
+    memberPage.waitForResponse((response) => response.url().endsWith("/api/session") && response.request().method() === "POST"),
+    memberPage.getByRole("button", { name: "로그인" }).click(),
+  ]);
+  assert.ok(loginResponse.ok(), "Developer login returned " + loginResponse.status());
+  const memberActor = memberPage.getByRole("button", { name: /한별.*오늘 1건/ });
+  await memberActor.waitFor();
+  const initialAppearance = await memberActor.locator("canvas").evaluate((canvas) => canvas.toDataURL());
+  await memberPage.getByRole("button", { name: "설정", exact: true }).click();
+  await memberPage.getByRole("button", { name: "캐릭터", exact: true }).click();
+  await memberPage.getByRole("button", { name: "캐릭터 2", exact: true }).click();
+  await memberPage.getByRole("button", { name: "캐릭터 2", pressed: true }).waitFor();
+  await memberPage.getByRole("button", { name: "사무실", exact: true }).click();
+  await memberPage.waitForFunction((initial) => {
+    const canvas = document.querySelector(".actor canvas");
+    return canvas && canvas.toDataURL() !== initial && getComputedStyle(canvas).clipPath !== "none";
+  }, initialAppearance);
+  console.log("PASS: Chrome sign-in, office movement, reduced motion, developer details, safe comments and appearance changes");
 } finally {
   await browser.close();
 }

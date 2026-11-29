@@ -1,3 +1,4 @@
+import { AppearancePreview } from "./office";
 import { FormEvent, useEffect, useState } from "react";
 import { FolderOpen, Palette, ShieldCheck } from "lucide-react";
 import { Button } from "./components/button";
@@ -98,7 +99,7 @@ export function Settings({ projects, pm, appearance, refresh }: { projects: Proj
       <div className="person-buttons">{Array.from({ length: 8 }, (_, index) =>
         <button type="button" key={index} aria-label={`캐릭터 ${index + 1}`} aria-pressed={appearance === index}
           onClick={() => void run(() => request("/api/session/appearance", "PUT", { appearance: index }))}>
-          <span aria-hidden="true" className="avatar" style={{ backgroundPosition: `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 50}%` }} />
+          <AppearancePreview index={index} />
         </button>)}</div>
     </section>}
     {section === "projects" && <section className="panel">

@@ -6,6 +6,7 @@ import { PublicationList } from "./publications";
 import { Notifications } from "./notifications";
 import { Button } from "./components/button";
 import { Settings } from "./settings";
+import { Avatar, Office } from "./office";
 import "./style.css";
 
 type Project = { project_id: string; label: string | null; head: string | null; published_at: string | null };
@@ -78,17 +79,6 @@ function completedSince(work: Work, date: Date) {
   return work.completed_at !== undefined && new Date(work.completed_at).getTime() >= date.getTime();
 }
 
-function spriteIndex(id: string) {
-  let seed = 0;
-  for (const char of id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
-  return seed % 8;
-}
-
-function Avatar({ person }: { person: Developer }) {
-  const index = person.appearance ?? spriteIndex(person.id);
-  return <span aria-hidden="true" className="avatar" style={{ backgroundPosition: `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 50}%` }} />;
-}
-
 function WorkDetails({ work, preview = false }: { work: WorkRow; preview?: boolean }) {
   const [open, setOpen] = useState(false);
   const requestKeys = ["background", "objective", "requirements", "constraints"];
@@ -127,7 +117,6 @@ function WorkDetails({ work, preview = false }: { work: WorkRow; preview?: boole
   </details>;
 }
 
-const seats = [[20, 34], [45, 34], [71, 34], [23, 76], [39, 84], [60, 79], [80, 84], [13, 86]];
 
 function App() {
   const [session, setSession] = useState<Session>();
@@ -276,10 +265,15 @@ function App() {
     } catch { setError("검색 결과를 불러올 수 없습니다."); }
   }
 
+  const latestPublication = projects.reduce<string | null>((latest, project) => {
+    const timestamp = project.published_at;
+    return timestamp && (!latest || Date.parse(timestamp) > Date.parse(latest)) ? timestamp : latest;
+  }, null);
+
   if (!signed) return <main className="login">
     <div className="login-office" aria-hidden="true" />
     <form onSubmit={login}>
-      <h1>SpecThread Team</h1>
+      <h1><Layers3 aria-hidden="true" />SpecThread Team</h1>
       <label>아이디<input name="username" autoComplete="username" required /></label>
       <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
       <Button className="primary">로그인</Button>
@@ -308,20 +302,11 @@ function App() {
       {view === "Home" && <div className="office-grid">
         <section className="office-column">
           <figure className="office-frame">
-          <div className="office" aria-label="발행 이력을 재현하는 사무실">
-            {people.slice(0, seats.length).map((developer, index) => {
-              const count = work.filter((entry) => entry.developer?.id === developer.id && completedSince(entry, today)).length;
-              return <button type="button" key={developer.id}
-                style={{ left: `${seats[index][0]}%`, top: `${seats[index][1]}%`, animationDelay: `-${index * 2}s` }}
-                onClick={() => setSelected(selected === developer.id ? null : developer.id)} aria-pressed={selected === developer.id}
-                data-activity={index < 3 ? "typing" : index === 3 ? "coffee" : index === 6 ? "rest" : "walking"}
-                className={`actor ${celebrations.includes(developer.id) ? "celebrate" : ""}`}>
-                <span className="label">{developer.name}<small>오늘 {count}건</small></span><Avatar person={developer} />
-                <span className="activity-effect" aria-hidden="true" />
-              </button>;
-            })}
-          </div>
-          <figcaption className="caption"><span>발행 이력 재현</span><span>최근 발행 {formatDate(projects[0]?.published_at)}</span></figcaption>
+          <Office people={people} selected={selected} celebrations={celebrations}
+            counts={new Map(people.map((developer) => [developer.id,
+              work.filter((entry) => entry.developer?.id === developer.id && completedSince(entry, today)).length]))}
+            onSelect={(id) => setSelected(selected === id ? null : id)} />
+          <figcaption className="caption"><span>발행 이력 재현</span><span>최근 발행 {formatDate(latestPublication)}</span></figcaption>
           </figure>
           {person && <section className="panel actor-detail" aria-label="개발자 요약">
             <Avatar person={person} /><div><h2>{person.name}</h2><p>오늘 {personWork.filter((entry) => completedSince(entry, today)).length}건 · 이번 주 {personWork.filter((entry) => completedSince(entry, monday)).length}건</p>
