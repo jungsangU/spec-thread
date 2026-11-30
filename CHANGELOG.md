@@ -4,6 +4,8 @@
 
 ## 미배포
 
+- Monitor의 절대 경로·Windows/PowerShell·Codex·JSON heredoc 실행에서 Work 연결을 인식하고, 같은 세션의 후속 이벤트에 참조를 유지해 작업 주제가 사라지는 문제를 수정한다.
+
 - Windows Team DB 백업의 fsync 파일 핸들을 쓰기 가능 모드로 열어 설치 마이그레이션·백업 오류를 수정한다. Monitor 원문 미리보기는 LF/CRLF를 보존하고 두 형식의 회귀 검사를 유지한다.
 
 - Windows·Claude 설치/Team/Sync의 Python 후보·공백 경로·UTF-8 자손 실행을 보완하고 PowerShell용 .cmd 진입을 제공한다.

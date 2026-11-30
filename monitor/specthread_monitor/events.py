@@ -14,11 +14,13 @@ MAX_EVENTS = 100
 IDENTIFIER = re.compile(r"[a-zA-Z0-9_-]{1,128}")
 
 WORK_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
-GATE_COMMAND = re.compile(
-    r"^\s*(?:python(?:3(?:\.\d+)?)?|py(?:\s+-3)?)\s+(?:(?:-I|-X\s+utf8)\s+)*"
-    r"""(?:["']?\.specify[/\\]sdd-core["']?)\s+(stage-check|gates|gate-run|gate-refresh|transition|complete|status|develop-prepare|develop-finish)\s+"""
-    r"([\da-f-]{36})(?=\s|$)"
-)
+# Both the pinned interpreter and project runner can be absolute Windows/POSIX
+# paths. Match the runner directory boundary, never arbitrary script names.
+PYTHON_EXEC = r"(?:[\"'][^\"'\r\n]*[/\\]python(?:3(?:\.\d+)?)?(?:\.exe)?[\"']|(?:[^\s\"']*[/\\])?python(?:3(?:\.\d+)?)?(?:\.exe)?|py(?:\s+-3)?)"
+CORE_PREFIX = (r"^\s*" + PYTHON_EXEC + r"\s+(?:(?:-I|-X\s+utf8)\s+)*" +
+               r"(?:[\"'][^\"'\r\n]*[/\\]\.specify[/\\]sdd-core[\"']|[\"']?\.specify[/\\]sdd-core[\"']?|[^\s\"']*[/\\]\.specify[/\\]sdd-core)\s+")
+GATE_COMMAND = re.compile(CORE_PREFIX + r"(stage-check|gates|gate-run|gate-refresh|transition|complete|status|develop-prepare|develop-finish)\s+([\da-f-]{36})(?=\s|$)")
+
 GATE_STAGES = {"develop", "verify", "complete"}
 
 
@@ -28,7 +30,7 @@ def observed_gate_work(raw):
         work, phase = saved.get("work"), saved.get("phase")
         if isinstance(work, str) and WORK_ID.fullmatch(work) and (phase is None or (isinstance(phase, str) and phase in GATE_STAGES)):
             return {"work": work, "phase": phase}
-    if raw.get("hook_event_name") in ("PreToolUse", "PostToolUse") and raw.get("tool_name") in ("Bash", "PowerShell"):
+    if raw.get("hook_event_name") in ("PreToolUse", "PostToolUse") and raw.get("tool_name") in ("Bash", "PowerShell", "exec_command"):
         detail = raw.get("tool_input")
     elif raw.get("type") in ("item.started", "item.completed"):
         detail = raw.get("item")
@@ -36,12 +38,25 @@ def observed_gate_work(raw):
             return None
     else:
         return None
-    command = detail.get("command") if isinstance(detail, dict) else None
-    if not isinstance(command, str) or len(command) > 4096 or re.search(r"[;|&\x60\r\n]|\$\(", command):
+    command = (detail.get("command") or detail.get("cmd")) if isinstance(detail, dict) else None
+    if not isinstance(command, str) or len(command) > 65536:
         return None
+    # Only inspect the invocation line. A JSON heredoc body can contain arbitrary
+    # punctuation without turning its first Core invocation into another command.
+    lines=command.splitlines()
+    while lines and not lines[0].strip():lines.pop(0)
+    if not lines:return None
+    command=re.sub(r"^\s*&\s+", "", lines[0], count=1)
+    if re.search(r"[;|&\x60]|\$\(", command):return None
+    if len(lines)>1:
+        heredoc=re.search(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z_0-9]*)\2\s*$",command)
+        if not heredoc:return None
+        ending=next((index for index,line in enumerate(lines[1:],1)
+                     if (line.lstrip('\t') if heredoc[1] else line)==heredoc[3]),None)
+        if ending is None or any(line.strip() for line in lines[ending+1:]):return None
     match = GATE_COMMAND.match(command)
     if not match or not WORK_ID.fullmatch(match[2]):
-        if raw.get('hook_event_name')=='PostToolUse' and re.match(r"^\s*(?:python(?:3(?:\.\d+)?)?|py(?:\s+-3)?)\s+(?:(?:-I|-X\s+utf8)\s+)*[\"']?\.specify[/\\]sdd-core[\"']?\s+develop-enter(?=\s|$)",command):
+        if raw.get('hook_event_name')=='PostToolUse' and re.match(CORE_PREFIX + r'develop-enter(?=\s|$)',command):
             response=raw.get('tool_response')
             output=response.get('stdout') if isinstance(response,dict) else response
             if isinstance(output,str) and len(output)<=65536:

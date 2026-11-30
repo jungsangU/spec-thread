@@ -99,7 +99,7 @@ Core 0.5.0의 verification.yaml을 관측 파일에 포함한다. Work Item 상�
 
 ## 작업 맥락·시간·토큰 표시
 
-세션 주제는 명시적으로 연결된 Work Item의 요청 목적, 개발 변경 맥락, Feature 이름 순으로 보완한다. 기존 Gate 명령뿐 아니라 `develop-prepare`·`develop-finish`의 Work UUID와 `develop-enter` 실제 반환값의 Work UUID를 연결한다. 마지막으로 수정된 Work를 같은 폴더의 모든 세션에 추정 배정하지 않는다. 메인 작업 카드·Work 상세에는 기록된 배경/요건·수행자·필수 절차/필수 Gate의 현재 통과 수·개발 방향/결과를 보여 준다. 완료 이력은 세션 종료와 무관하게 기존 Baseline에서 조회한다.
+세션 주제는 명시적으로 연결된 Work Item의 요청 목적, 개발 변경 맥락, Feature 이름 순으로 보완한다. 기존 Gate 명령뿐 아니라 `develop-prepare`·`develop-finish`의 Work UUID와 `develop-enter` 실제 반환값의 Work UUID를 연결한다. Python·runner의 인용된 절대 경로, Windows 경로·PowerShell 호출 연산자, Codex exec_command의 cmd 필드와 첫 실행 줄 뒤의 JSON heredoc을 지원한다. 복합 명령이나 일반 스크립트에서 UUID만 찾아 연결하지 않는다. 프로젝트 Hook은 동일 에이전트 종류·동일 session_id에서 확인된 최신 Work 참조를 후속 이벤트에 이어 기록한다. 따라서 최초 연결 이벤트가 최근 256개 보존 범위에서 빠져도 진행 중인 동일 세션의 주제 연결은 유지하며, 새 명시 Work 참조가 오면 교체한다. 서로 다른 세션·에이전트에는 승계하지 않고 Gate 단계는 후속 활동에 재적용하지 않는다. 마지막으로 수정된 Work를 같은 폴더의 모든 세션에 추정 배정하지 않는다. 메인 작업 카드·Work 상세에는 기록된 배경/요건·수행자·필수 절차/필수 Gate의 현재 통과 수·개발 방향/결과를 보여 준다. 완료 이력은 세션 종료와 무관하게 기존 Baseline에서 조회한다.
 
 Work 경과 시간은 시작~완료/현재의 벽시계 시간이며 대기 시간을 포함한다. Gate 소요 시간은 실제 실행 기록의 duration을 합산하고 재사용한 실행을 중복 합산하지 않는다. 절차별 시간은 기존 `elapsed_seconds`가 있을 때만 표시한다. 모델의 순수 작업 시간으로 해석하지 않는다.
 

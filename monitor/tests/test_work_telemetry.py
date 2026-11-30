@@ -42,3 +42,41 @@ class WorkTelemetryTest(unittest.TestCase):
         entry={**base,'tool_input':{'command':'python .specify/sdd-core develop-enter FEATURE --agent claude'},'tool_response':{'stdout':json.dumps({'work_item':work,'status':'pending'})}}
         self.assertEqual(observed_gate_work(entry)['work'],work)
         self.assertIsNone(observed_gate_work({**entry,'tool_response':{'stdout':'not a result'}}))
+
+    def test_absolute_paths_heredoc_and_native_codex_commands_link_the_work(self):
+        from specthread_monitor.events import observed_gate_work
+        work='01951d7f-b507-7200-8000-000000000001'
+        commands=[
+            f'"C:\\Program Files\\Python\\python.exe" -I -X utf8 "C:\\한글 앱\\.specify\\sdd-core" develop-prepare {work} --stdin <<"JSON"\n{{"reason":"a; b"}}\nJSON',
+            f'& "C:\\Python\\python.exe" "C:\\app\\.specify\\sdd-core" gate-run {work} project-tests',
+            f'"/home/user/venv/bin/python" -X utf8 "/home/user/app space/.specify/sdd-core" develop-finish {work} --stdin',
+        ]
+        for command in commands:
+            event={'hook_event_name':'PreToolUse','tool_name':'Bash','tool_input':{'command':command}}
+            self.assertEqual(observed_gate_work(event)['work'],work,command)
+            event.update(tool_name='exec_command',tool_input={'cmd':command})
+            self.assertEqual(observed_gate_work(event)['work'],work,command)
+        for command in (f'python unrelated.py develop-prepare {work}',f'python .specify/sdd-core status {work} && echo forged',f'python .specify/sdd-core status {work}\necho next',f'python .specify/sdd-core status {work} <<JSON\n{{}}\nJSON\necho unrelated'):
+            self.assertIsNone(observed_gate_work({'hook_event_name':'PreToolUse','tool_name':'Bash','tool_input':{'command':command}}))
+
+    def test_work_link_survives_event_retention_without_cross_session_inference(self):
+        from specthread_monitor.project_events import LIMIT,record,read
+        from specthread_monitor.events import collect
+        from specthread_monitor.server import connect_sessions
+        work='01951d7f-b507-7200-8000-000000000001';new='01951d7f-b507-7200-8000-000000000002'
+        with TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            with patch('specthread_monitor.project_events.location',return_value=root/'events'):
+                def event(session,**extra):return {'cwd':str(root),'session_id':session,'hook_event_name':'PostToolUse',**extra}
+                record(root,'claude',event('a',gate_work={'work':work,'phase':'develop'}))
+                for _ in range(LIMIT+2):record(root,'claude',event('a'))
+                record(root,'claude',event('b'));record(root,'codex',event('a'))
+                sessions=collect(root,[],read(root))['sessions']
+                lookup={(s['agent'],s['session']):s for s in sessions}
+                self.assertEqual(lookup['claude','a']['gate_work'],{'work':work,'phase':None})
+                self.assertIsNone(lookup['claude','b']['gate_work']);self.assertIsNone(lookup['codex','a']['gate_work'])
+                baseline={'features':[],'items':[{'id':work,'declared_features':[],'request_context':{'objective':'설치 오류 수정'},'status':'in_progress','gates':[]}]}
+                connect_sessions(baseline,sessions)
+                self.assertEqual(lookup['claude','a']['context']['request']['objective'],'설치 오류 수정')
+                record(root,'claude',event('a',gate_work={'work':new,'phase':None}));record(root,'claude',event('a'))
+                self.assertEqual(read(root)[-1][1]['gate_work']['work'],new)

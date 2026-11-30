@@ -27,6 +27,19 @@ def record(root, agent, event):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     if folder.is_symlink():
         return
+    # Carry only an explicitly observed link for this exact native session. This
+    # keeps the link available after the original command leaves the 256-event tail.
+    from .events import observed_gate_work
+    event = dict(event)
+    if observed_gate_work(event) is None:
+        session = event.get("session_id")
+        if isinstance(session,str):
+            for _, previous in reversed(read(root)):
+                if previous.get("agent")==agent and previous.get("session_id")==session:
+                    link=observed_gate_work(previous)
+                    if link:
+                        event["gate_work"]={"work":link["work"],"phase":None}
+                        break
     event = {**event, "agent": agent, "observed_at": time.time()}
     identifier = f"{time.time_ns()}-{secrets.token_hex(6)}"
     pending = folder / f"{identifier}.tmp"
