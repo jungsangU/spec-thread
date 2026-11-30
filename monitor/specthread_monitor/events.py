@@ -299,12 +299,18 @@ def token_usage(raw, agent):
         return v if type(v) is int and 0<=v<=10**12 else None
     input=number('input_tokens');output=number('output_tokens')
     if input is None or output is None:return None
-    cache_read=number('cache_read_input_tokens') or number('cached_input_tokens') or 0
-    cache_write=number('cache_creation_input_tokens') or number('cache_write_input_tokens') or 0
+    cache_read=number('cache_read_input_tokens')
+    if cache_read is None:cache_read=number('cached_input_tokens')
+    cache_write=number('cache_creation_input_tokens')
+    if cache_write is None:cache_write=number('cache_write_input_tokens')
+    reasoning=number('reasoning_output_tokens')
+    if reasoning is None:reasoning=number('reasoning_tokens')
     total=number('total_tokens') if agent=='codex' else None
-    if total is None:total=input+output+(cache_read+cache_write if agent=='claude' else 0)
+    if total is None:total=input+output+((cache_read or 0)+(cache_write or 0) if agent=='claude' else 0)
     return {'input':input,'output':output,'cache_read':cache_read,'cache_write':cache_write,
-            'total':total,'cumulative':cumulative,'partial':raw.get('usage_partial') is True}
+            'reasoning':reasoning,'total':total,'cumulative':cumulative,
+            'partial':raw.get('usage_partial') is True or (agent=='claude' and (cache_read is None or cache_write is None)),
+            'semantics':'cache is separate input; reasoning unavailable unless supplied' if agent=='claude' else 'cached input is a subset of input; reasoning is a subset of output'}
 
 
 def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configured=False):
@@ -323,7 +329,8 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
         previous=context.get("usage")
         if usage["cumulative"] or previous is None:context["usage"]=usage
         elif not previous.get("cumulative"):
-            for name in ("input","output","cache_read","cache_write","total"):previous[name]+=usage[name]
+            for name in ("input","output","cache_read","cache_write","reasoning","total"):
+                previous[name]=previous[name]+usage[name] if previous.get(name) is not None and usage.get(name) is not None else None
     for source_number, (agent, file) in enumerate(sources[:10]):
         try:
             head, lines = recent_lines(file)
@@ -388,6 +395,9 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
         events.append(event)
         key = (agent, session)
         context = contexts.setdefault(key, {})
+        from .telemetry import scoped_usage
+        scopes=scoped_usage(raw.get('usage_scopes'))
+        if scopes:context['usage_scopes']=scopes
         workspace=raw.get('workspace')
         if isinstance(workspace,str) and WORK_ID.fullmatch(workspace):
             context['workspace']=workspace;event['workspace']=workspace

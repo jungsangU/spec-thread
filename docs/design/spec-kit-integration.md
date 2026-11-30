@@ -1,6 +1,6 @@
 # 공식 Spec Kit 연동 계약
 
-설계 2.1 · 재현 기준 GitHub Spec Kit **v1.4.0** (`0019fa1`). 이 문서는 공식 기능·전제와 SpecThread 연결 방식의 원본이다. 현재 최신 버전 일반론이 아니라 고정한 태그의 문헌 대조다. [릴리스](https://github.com/github/spec-kit/releases/tag/v1.4.0)
+설계 2.2 · 재현 기준 GitHub Spec Kit **v1.4.0** (`0019fa1`). 이 문서는 공식 기능·전제와 SpecThread 연결 방식의 원본이다. 현재 최신 버전 일반론이 아니라 고정한 태그의 문헌 대조다. [릴리스](https://github.com/github/spec-kit/releases/tag/v1.4.0)
 
 | 영역 | 공식 기능 및 전제 | Harness 설계에 적용 |
 | --- | --- | --- |

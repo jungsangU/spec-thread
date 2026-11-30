@@ -36,6 +36,19 @@ class WindowsPublicationTest(unittest.TestCase):
             path.write_bytes(module.app_launcher_bytes(sys.executable));self.assertTrue(module.app_launcher_is_managed(path))
             path.write_bytes(path.read_bytes()+b'# user change\n');self.assertFalse(module.app_launcher_is_managed(path))
 
+    def test_gate_execution_overrides_cp949_for_child_and_grandchild(self):
+        from sdd_core.checks import run_checks
+        with TemporaryDirectory(prefix='한글 앱 🌿 ') as temporary:
+            root=Path(temporary)
+            child=root/'child.py'
+            child.write_text('import subprocess,sys\nprint("자식 한글 🌿",flush=True)\nsubprocess.run([sys.executable,"-c",\'print("손자 한글 🌿")\'],check=True)\n',encoding='utf-8')
+            with patch.dict(os.environ,{'PYTHONUTF8':'0','PYTHONIOENCODING':'cp949'}):
+                result=run_checks(root,[[sys.executable,str(child)]])[0]
+            self.assertEqual(result['exit_code'],0)
+            self.assertIn('자식 한글 🌿',result['stdout'])
+            self.assertIn('손자 한글 🌿',result['stdout'])
+            self.assertNotIn('\ufffd',result['stdout'])
+
     def test_team_uses_module_not_inline_python(self):
         module=launcher('specthread-team')
         with TemporaryDirectory() as temp:

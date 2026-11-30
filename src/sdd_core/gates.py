@@ -270,3 +270,23 @@ def execute_gate(root, identifier, gate_id, review=None, *, force=False):
         current_item.setdefault('gate_results', {}).setdefault(gate_id, []).append(result)
         write_document(root, 'work-items.yaml', current_document)
     return result
+
+
+def result_summary(result):
+    """CLI presentation only: persisted execution/evidence and exit codes stay intact."""
+    if result.get('status') != 'PASS':
+        return result
+    import re
+    selected = {key: value for key, value in result.items() if key in
+                ('status','action','reused_from','evidence','error','review')}
+    execution=result.get('execution')
+    if execution:
+        selected['execution']={key:value for key,value in execution.items() if key not in ('stdout','stderr')}
+        # Keep stderr verbatim: successful checks may still report material warnings.
+        if execution.get('stderr'): selected['execution']['stderr']=execution['stderr']
+        warnings=[line for line in execution.get('stdout','').splitlines()
+                  if re.search(r'warning|\bwarn\b|deprecat|경고|주의',line,re.I)]
+        if warnings:selected['execution']['warnings']=warnings
+        selected['execution']['stdout_bytes']=len(execution.get('stdout','').encode('utf-8'))
+    selected['detail']='Full original execution is preserved in query --work ID --history and existing evidence.'
+    return selected

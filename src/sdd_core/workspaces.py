@@ -505,7 +505,7 @@ def publish(root,identifier,expected, *, fault=None, source_manifest=None,source
             path=source/'.specify/baseline/work-items.yaml'
             base_doc=load(runtime_path(root)/'source-work-items.json')
             if base_doc is None:raise ValueError('통합 기준 관리 스냅샷이 없습니다')
-            merged=merge_changes(base_doc,yaml.load(path.read_text(),Loader=BaselineLoader),yaml.load((root/'.specify/baseline/work-items.yaml').read_text(),Loader=BaselineLoader))
+            merged=merge_changes(base_doc,yaml.load(path.read_text(encoding='utf-8'),Loader=BaselineLoader),yaml.load((root/'.specify/baseline/work-items.yaml').read_text(encoding='utf-8'),Loader=BaselineLoader))
             path.write_text(yaml.safe_dump(merged,allow_unicode=True,sort_keys=False),encoding='utf-8')
         final=tree(source);final.pop('.specify/workspace.json',None);final_dirs=directory_tree(source)
         backup=runtime_path(root)/'backup'/identifier;backup.mkdir(parents=True,exist_ok=True)

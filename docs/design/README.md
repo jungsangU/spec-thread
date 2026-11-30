@@ -1,6 +1,6 @@
-# SpecThread 설계 2.1
+# SpecThread 설계 2.2
 
-설계 2.1 · Core 0.7.0. 주제별 원본과 구현 대조 절차를 사용한다. 설계 버전과 Core 배포 버전은 독립적이다. [설계 릴리즈 노트](../../CHANGELOG.md)
+설계 2.2 · Core 0.8.0. 주제별 원본과 구현 대조 절차를 사용한다. 설계 버전과 Core 배포 버전은 독립적이다. [설계 릴리즈 노트](../../CHANGELOG.md)
 
 ## 주제별 원본 명세
 
@@ -29,6 +29,8 @@
 | 개발 관측 | [SpecThread Monitor](monitor.md) | 사용자 실행형 읽기 전용 관측, 이벤트·화면 및 입력 한도 |
 | 개발 지식 협업 | [SpecThread Team 및 Sync](team.md) | 로컬과 중앙의 책임, 수동 발행, 복원, 화면 및 운영 설계 |
 | 인수 검증 | [PoC·MVP 인수 기준](acceptance.md) | P01~P24 시나리오, 수집 증거와 통과 기준. 실제 진행 상태는 백로그 |
+
+토큰 최적화의 탐색·관계 관리는 [영향 분석](05-impact-analysis.md)과 [Baseline](01-artifact-model.md), 선택 Skill·응답·복원은 [에이전트 런타임](07-agent-runtime.md), 실제 수치는 [Monitor](monitor.md)가 각각 원본이다. 결정101~110은 저장소 ST-107~ST-116에 대응하며 기존 ST-101~ST-106과 구별한다.
 
 ## 결정과 진행 상태
 
