@@ -12,7 +12,7 @@
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3f6b59?style=flat-square)
 ![Spec Kit 1.4.0](https://img.shields.io/badge/Spec_Kit-1.4.0-63598a?style=flat-square)
 
-[제품 소개](docs/design/SpecThread-설계-소개.html) · [전체 기능 목록](docs/design/SpecThread-전체-기능목록.html) · [설치 매뉴얼](docs/SpecThread-설치-매뉴얼.md) · [설계 문서](docs/design/README.md)
+[제품 소개](docs/design/SpecThread-설계-소개.html) · [전체 기능 목록](docs/design/SpecThread-전체-기능목록.html) · [설치 매뉴얼](docs/SpecThread-설치-매뉴얼.md) · [설계 문서](docs/design/README.md) · [AI·Human 협업 설계 이력](docs/design/ai-human-design-history.md)
 
 </div>
 

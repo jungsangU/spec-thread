@@ -32,6 +32,7 @@
 
 ## 결정과 진행 상태
 
+- [AI·Human 협업 설계 이력](ai-human-design-history.md): 문제 배경, AI 제안과 사용자 판단·현재 적용 방식. 설계 추가·변경 시 관련 항목과 근거·집계를 함께 갱신하며 현재 명세와 구분한다.
 - [DECISIONS](DECISIONS.md): 결정 ID, 선택 이유와 대체·폐기 이력. 본문의 현재 명세와 구분한다.
 - [OPEN-ISSUES](OPEN-ISSUES.md): 미결정·보류, 구현 경계와 실제 검증 상태. 확정 정책을 미결정으로 되돌리지 않는다.
 - [CHANGELOG](../../CHANGELOG.md): 사용자 선택으로 배포한 설계 버전의 릴리즈 노트.
