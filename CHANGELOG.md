@@ -4,6 +4,8 @@
 
 ## 미배포
 
+- Windows Team DB 백업의 fsync 파일 핸들을 쓰기 가능 모드로 열어 설치 마이그레이션·백업 오류를 수정한다. Monitor 원문 미리보기는 LF/CRLF를 보존하고 두 형식의 회귀 검사를 유지한다.
+
 - Windows·Claude 설치/Team/Sync의 Python 후보·공백 경로·UTF-8 자손 실행을 보완하고 PowerShell용 .cmd 진입을 제공한다.
 - 진행 중 작업이 있어도 검증 가능한 완료 기록을 부분 발행한다. 불완전 자료는 제외하고 중앙 누락 삭제를 막는다.
 - Monitor 작업 맥락·실측 시간/토큰과 지속 Reader·CEO 설정, Team 고정 확대 캐릭터·탐색 화면을 개선한다.

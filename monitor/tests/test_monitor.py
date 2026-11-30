@@ -39,7 +39,7 @@ class MonitorTest(unittest.TestCase):
     def write(self, name, content):
         target = self.root / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_text(content, encoding="utf-8", newline="\n")
         return target
 
     def start_server(self):
@@ -101,6 +101,10 @@ class MonitorTest(unittest.TestCase):
         server = self.start_server()
         with self.request(server, "/api/artifact?" + urlencode({"path": relative})) as response:
             self.assertEqual(json.load(response), {"text": "# Preview <script>literal</script>\n", "truncated": False})
+        # Preview preserves original bytes, including Windows CRLF line endings.
+        (self.root / relative).write_bytes(b"# Windows preview\r\n")
+        with self.request(server, "/api/artifact?" + urlencode({"path": relative})) as response:
+            self.assertEqual(json.load(response), {"text": "# Windows preview\r\n", "truncated": False})
         for path in ("private.txt", "../outside"):
             with self.assertRaises(HTTPError) as error:
                 self.request(server, "/api/artifact?" + urlencode({"path": path}))
