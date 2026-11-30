@@ -209,6 +209,18 @@ function renderSessionDetails(data) {
           data.git?.files.some((change) => change.path === path) ? routeButton(path, "changes", path) : node("code", path)),
           `${changedPaths.length}개 경로 · 세션 이벤트 기준`)] : []),
         renameTopic(session), fieldGrid([["토큰 사용", usageLabel(session)], ["작업 경과",durationLabel(linked.elapsed_seconds)],["검증 소요",durationLabel(linked.verification_seconds)],["현재 관측", activityTitle(session)], ["작업 폴더", linked.directory || session.directory], ["독립 Workspace", data.workspaces?.find((row)=>row.id===session.workspace)?.title || (session.workspace ? "등록 Workspace" : "원본 또는 미확인")], ["연결 Feature", linked.features?.join(" · ") || "미확인"], ["변경 파일", `${files}개`]]),
+        sectionBlock("사용량 구성 · 제공자 관측", [fieldGrid([
+          ["입력", session.usage?.input?.toLocaleString() ?? "미제공"],
+          ["출력", session.usage?.output?.toLocaleString() ?? "미제공"],
+          ["캐시 적중 입력", session.usage?.cache_read?.toLocaleString() ?? "미제공"],
+          ["캐시 생성", session.usage?.cache_write?.toLocaleString() ?? "미제공"],
+          ["추론", session.usage?.reasoning?.toLocaleString() ?? "미제공"],
+          ["모델별 구분", "측정 불가 · 연결 정보 미제공"]
+        ])], session.usage ? (session.agent === "codex" ? "캐시 적중은 입력에, 추론은 출력에 포함 · 중복 합산하지 않음" : "캐시 적중·생성은 일반 입력과 별도 · 미제공 항목은 관측 합계에서 제외") : "제공자 사용량 미수집"),
+        sectionBlock("Work·단계 사용량 · 연결된 관측 구간만", (session.usage_scopes || []).length
+          ? session.usage_scopes.map(row => line(`${row.work} · ${row.phase || '단계 미확인'} · ${row.total?.toLocaleString() ?? '측정 불가'} tokens`))
+          : [line("연속 사용량과 명시적 작업·단계 연결이 없어 측정 불가합니다. 세션 총량을 임의 배분하지 않습니다.")],
+          "최대 8개 관측 범위 · 미연결/전환/수집 중단 구간 제외 · 전체 Work 누적과 다름"),
         sectionBlock("연결 작업과 검증", [...(linked.work ? [routeButton("연결된 Work Item 보기 →", "work-items", linked.work)] : [line("명시적으로 연결된 Work Item이 없습니다.")]), ...gates]),
         sectionBlock("최근 활동", [timeline], `${events.length}개 관측 · 최신순`),
         details("원본 식별 정보", `identity:${identity(session).key}`, contextLines(session, true).map(line))];

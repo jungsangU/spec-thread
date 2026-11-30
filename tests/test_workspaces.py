@@ -146,14 +146,20 @@ class WorkspaceTest(unittest.TestCase):
         from sdd_core.work_items import update
         other='01951d7f-b507-7200-8000-000000000098'
         def publish_after_new_work(root,identifier,expected,**kwargs):
-            update(root,other,'pending',[fixture.A])
+            update(root,other,'pending',[fixture.A],request_context={'objective':'한글 병렬 작업 🌿'})
             return original_publish(root,identifier,expected,**kwargs)
-        with patch('sdd_core.workspaces.publish',side_effect=publish_after_new_work):
+        original_read = Path.read_text
+        def legacy_read(path, *args, **kwargs):
+            if path.name=='work-items.yaml' and not args and 'encoding' not in kwargs:
+                kwargs['encoding']='cp949'
+            return original_read(path,*args,**kwargs)
+        with patch('sdd_core.workspaces.publish',side_effect=publish_after_new_work), patch.object(Path,'read_text',legacy_read):
             result=ws.integrate(self.origin,self.id,{'preview':content_hash(result['preview']),
                 'findings':completion['findings'],'completion':completion})
         self.assertEqual(result['status'],'integrated')
         records=read_document(self.origin,'work-items.yaml')['work_items']
         self.assertEqual({item['id']:item['status'] for item in records},{self.id:'completed',other:'pending'})
+        self.assertEqual(next(item for item in records if item['id']==other)['request_context']['objective'],'한글 병렬 작업 🌿')
 
     def test_discovery_work_item_stays_pending_without_premature_feature_uuid(self):
         other='01951d7f-b507-7200-8000-000000000097'

@@ -80,7 +80,7 @@ JSON
 | --- | --- | --- |
 | session [--agent codex/claude] | 현재 프로젝트 | 버전/모드·담당자·공통 원본의 제한된 발췌/지문·Feature 경로 인덱스. 전체 Work 이력 제외 |
 | query --feature UUID | 대상 식별자 | 해당 Feature·Source Map 레코드/해시·관련 검증 정의·공식 파일 위치. --history는 명시적으로 관련 이력만 추가 |
-| query --work UUID | 필요한 이력 ID | 명시한 Work 하나. 기본 최신N개 전체 조회 없음 |
+| query --work UUID [--history] | 명시한 Work ID | 현재 정보만; --history에서 해당 Work의 보존 이력/원본 실행. 기본 최신N개 전체 조회 없음 |
 | query --document PATH [--section HEADING] | 공식 Markdown 상대 경로 | 요청한 현재 문서/절과 지문. 경로 탈출·코드 블록의 가짜 제목 제외 |
 | develop-enter UUID ... --agent AGENT --stdin | 요청 맥락만, --related는 실패 이력 참조 | 버전/모드·preflight·담당자 확인·pending 생성·현재 대상 위치를 한 번 반환. 상태·Work ID·다음 행동 중심 |
 | develop-enter --discovery --agent AGENT --stdin | 잠정 신규 Feature 요청 | 기존 사본 Discovery 진입. 영구 Feature UUID를 추정하지 않음 |
@@ -106,3 +106,19 @@ finish는 Core에 저장된 현재 Gate 증거와 선언 범위를 사용한다.
 Isolated는 develop-enter가 반환한 사본에서 동일 세션의 도구·권한·자연 Hook 검증 후 prepare/개발을 한다. 사본 finish/complete로 조기 completed를 만들지 않고 원본 workspace integrate --stdin의 기존 FIFO·최신 영향 검토·Gate·Journal 경계를 사용한다. Core 내부 complete_work에는 객체를 직접 전달해 integration-completion.json을 생성하지 않는다. 기존 Snapshot/저널/복구/증거 보존은 유지한다. Work ID를 최근 상태로 추정하거나 사본에서 새 Work를 중첩 생성하지 않는다. 재호출은 기존 상태 전이/CAS로 검증하며 실패한 명령의 승인 해시를 임의 재사용하지 않는다.
 
 조회·실행 실패의 기본 오류 코드는 기존1/2를 유지한다. 통합 finish BLOCKED와 담당자 미등록은2, prepare preview/미충족 진입 blockers는0일 수 있으므로 JSON 상태를 반드시 읽는다. Core/Skill 업데이트는 기존 버전 일치·누적 변환 정책을 따른다. 사용자 Git·Team Publication은 자동 후속 단계가 아니다.
+
+## 선택적 Skill 로딩과 컨텍스트 복원
+
+Core 0.8.0의 네이티브 `sdd-develop/SKILL.md`는 공통 안전·기본 경로·위험도·승인·Gate 차단·참조 선택 조건을 유지한다. `references/isolated.md`는 Isolated에서만, official-steps는 선택/필수 공식 절차 수행 전, test-selection은 검사 선택 전, gates는 실행·정의·재검증 전, completion은 완료·보류·실패 처리 전, execution-reuse는 실행 환경/결과 재사용 전 읽는다. Lightweight에는 Standard/Strict 전용 의무를 선행 주입하지 않고 해당 프로파일·정책이 요구할 때 상세를 읽는다. 공통 참조를 무조건 전부 읽거나 이미 현재 문맥에 있는 내용을 반복 로딩하지 않는다. 기존에 로딩한 문맥을 제거할 수 있다고 보장하지 않는다. 명령 이름과 공식 Spec Kit 설치 Skill은 변경하지 않는다.
+
+설치기는 두 에이전트 모두 SKILL.md와 필요한 references를 설치하고 표식의 해시로 검사한다. 업데이트는 같은 누적 동기화 경로로 참조 누락/변경을 반영하며 사용자 수정본·출처 불명 참조를 덮어쓰지 않는다. 패키지와 로컬 런타임 캐시 입력에 참조 파일을 포함한다. 무결성 검사는 선택적 **읽기**와 별개이며 설치된 상세 참조를 생략하지 않는다.
+
+네이티브 compaction/요약 후 실제 유실·불확실성이 확인된 정보만 복원한다. 현재 Work/Feature 식별자, 관련 spec/plan/tasks 절, 현재 매핑·실제 코드, Gate/Evidence 유효성, Isolated의 원본/Workspace/candidate 상태를 필요한 범위에서 읽는다. 기존 유효 PASS 재검증 판단을 바꾸지 않으며 압축 전 승인·현재 상태를 추정하지 않는다. 지원되는 실제 네이티브 진입점만 사용하고, 없는 환경에서는 Agent가 유실을 인지한 뒤 같은 선택 조회를 한다. 새 자동 감시·요약·컨텍스트 파일/DB를 만들지 않는다.
+
+## 결과 중심 응답과 안정된 지침
+
+`query --work UUID`는 현재 상태·요청/개발 맥락·소견·현재 Gate 상태·최신 절차를 반환한다. 과거 원본 실행/이력은 명시적 `--history`로 조회한다. Gate 적용 근거·정의가 무효화됐으면 조회 자체는 복원/수정을 위해 유지하되 gate_state:BLOCKED와 사유를 반환하며 PASS를 추정하지 않는다. `gate-run` 성공 기본 응답은 상태·실제 exit/time·Evidence·재사용 출처·stdout 바이트 수와 경고, 원본 stderr를 제공한다. 대량 성공 stdout/입력 지문은 되돌려 보내지 않는다. `--detail` 또는 기존 Work 이력 조회로 **이미 보존한** 원본을 확인하며 조회를 위해 검사를 재실행하지 않는다. 실패는 원본 결과/오류와 기존 종료 코드2를 유지한다. 의미적 성공 경고는 Agent가 도구의 네이티브 quiet/summary 옵션을 선택할 때도 보존해야 한다. Core가 모든 도구의 임의 언어 경고를 완전 해석한다고 보장하지 않는다.
+
+기존 run_checks·Evidence·Monitor·Team 데이터는 축약하지 않고 CLI 표시만 바꾼다. 모든 외부 도구를 감싸는 래퍼나 필수 새 로그 파일을 만들지 않는다. 테스트/빌드/패키지/린트의 기존 요약 옵션을 우선하고 실패·필요 진단은 최초 실행 결과에서 확인한다.
+
+공통 지침은 안정된 정적 내용, 요청·Feature/Work 상태는 동적 입력으로 구분한다. 제공자 기본 캐시만 이용하고 자체 prompt cache 관리/API·서버·새 Agent/파일을 추가하지 않는다. 캐시를 맞추기 위해 불필요한 문맥을 읽거나 유지하지 않는다. 입력 감소, 캐시 비용·지연 감소, 실제 토큰·구독 한도 효과는 별도 지표이며 미측정 효과를 보장하지 않는다. 모델·추론 강도와 최소 진행 설명은 [대화 규칙](conversation-flow.md)을 따른다.

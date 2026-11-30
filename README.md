@@ -7,8 +7,8 @@
 공식 **GitHub Spec Kit**와 함께 사용하는 개발 하네스.<br>
 **Codex · Claude Code**의 개발 흐름에 기능 추적과 검증 기준을 연결합니다.
 
-![Core 0.7.0](https://img.shields.io/badge/Core-0.7.0-b75d43?style=flat-square)
-![Design 2.1](https://img.shields.io/badge/Design-2.1-7b7265?style=flat-square)
+![Core 0.8.0](https://img.shields.io/badge/Core-0.8.0-b75d43?style=flat-square)
+![Design 2.2](https://img.shields.io/badge/Design-2.2-7b7265?style=flat-square)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3f6b59?style=flat-square)
 ![Spec Kit 1.4.0](https://img.shields.io/badge/Spec_Kit-1.4.0-63598a?style=flat-square)
 
@@ -30,6 +30,7 @@ SpecThread는 사용자 요청을 **Feature**, **Work Item**, **검증 근거**�
 | **Discovery와 기능 확정** | 업무 흐름과 요구사항의 경계를 검토하고 READY / CONDITIONAL / BLOCKED로 판정합니다. |
 | **부분 분석 상태의 개발** | 대상 기능이 READY이고 미분석 영역과 핵심 의존성 위험 없음이 검증되면 개발을 허용합니다. |
 | **지속적인 기능·작업 추적** | Feature UUIDv7과 요청별 Work Item으로 구현 파일·의존관계·변경 이력을 연결합니다. |
+| **필요한 정보부터 읽기** | Feature별 코드 지도·선택적 Skill 참조·결과 중심 응답을 사용하고, 실제 토큰은 로컬 Monitor에서 제공 범위만 구분합니다. [실행 계약](docs/design/07-agent-runtime.md) |
 | **필수 Gate와 실제 증거** | 적용 검증 집합을 먼저 정하고 실행 결과·증거·입력의 현재 유효성을 검사합니다. |
 | **기능 재편과 이력 보존** | 폐기 산출물을 아카이브하고 과거 UUID와 작업 기록을 보존하며 활성 의존관계를 다시 평가합니다. |
 | **로컬 버전 동기화** | Core·Project·Skill 버전 차이를 분석하고 사용자 승인 후 필요한 메타데이터를 변환·검증합니다. |
@@ -137,7 +138,7 @@ HTML은 저장소를 내려받아 브라우저에서 열 수 있습니다. 제�
 
 ## 현재 버전과 확인 범위
 
-**Core 0.7.0 · 설계 2.1 · Baseline schema_version 1**
+**Core 0.8.0 · 설계 2.1 · Baseline schema_version 1**
 
 설계2.0 당시 Core **134개 통과**, Monitor **28개 통과·Windows 전용1개 생략**, 문서 예시 **13개 통과** 기록을 보존합니다. 설계2.1의 실행 범위는 [현재 백로그](docs/design/OPEN-ISSUES.md)의2.1 절을 확인하세요. 실제 네이티브 인수 제한과 전체 추적은 [병렬 개발 검증](docs/validation/parallel-development-review.md)에 기록합니다. [설계 1.1 검증](docs/validation/risk-profiles-1.1-review.md)에는 공식 Spec Kit 1.4.0의 양쪽 설치·업데이트, 실제 0.4→0.5 변환과 동일 요청 Core 비교 실측을 담았습니다. Codex·Claude Code의 실제 공식 Skill 호출을 포함한 종단간 PoC·토큰 측정과 Windows 네이티브 검증은 [백로그](docs/design/OPEN-ISSUES.md)에서 추적합니다.
 

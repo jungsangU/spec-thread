@@ -173,6 +173,7 @@ def main(argv=None):
     gate_run.add_argument("gate")
     gate_run.add_argument("--review", type=Path)
     gate_run.add_argument("--force", action="store_true")
+    gate_run.add_argument("--detail", action="store_true", help="Return original persisted execution output")
     stages = commands.add_parser("stage-check")
     stages.add_argument("id")
     stages.add_argument("stage", choices=["develop", "verify", "complete"])
@@ -428,7 +429,8 @@ def main(argv=None):
                 develop_check(root, work_scope(root, args.id))
             result = execute_gate(root, args.id, args.gate,
                                   read_plan(args.review) if args.review else None, force=args.force)
-            print(json_bytes(result).decode(), end="")
+            from .gates import result_summary
+            print(json_bytes(result if args.detail else result_summary(result)).decode(), end="")
             if result["status"] != "PASS":
                 return 2
         elif args.command == "stage-check":

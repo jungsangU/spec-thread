@@ -71,7 +71,7 @@ def record_event(root=None, agent=None):
             if observed:event.update(observed)
         if token_usage(raw,agent) is not None and not event.get("usage"):
             usage=raw.get("usage") or (raw.get("message") if isinstance(raw.get("message"),dict) else {}).get("usage",{})
-            event["usage"]={k:v for k,v in usage.items() if k in ("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens","cached_input_tokens","cache_write_input_tokens","total_tokens") and type(v) is int and 0<=v<=10**12}
+            event["usage"]={k:v for k,v in usage.items() if k in ("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens","cached_input_tokens","cache_write_input_tokens","total_tokens","reasoning_output_tokens","reasoning_tokens") and type(v) is int and 0<=v<=10**12}
             event['usage_cumulative']=raw.get('usage_cumulative') is True
             event['usage_partial']=raw.get('usage_partial') is True
         if workspace_ref:

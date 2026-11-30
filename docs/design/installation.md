@@ -1,6 +1,6 @@
 # 신규 설치와 업데이트의 통합 진입점
 
-설계 2.1 · 사용자 요청: 내려받은 배포본에서 install/update 두 명령으로 설치 절차를 끝낸다. 사용자 단계는 [설치 가이드](../SpecThread-설치-매뉴얼.md), 내부 버전 변환·품질 제한은 [버전 동기화](version-sync.md)가 원본이다.
+설계 2.2 · 사용자 요청: 내려받은 배포본에서 install/update 두 명령으로 설치 절차를 끝낸다. 사용자 단계는 [설치 가이드](../SpecThread-설치-매뉴얼.md), 내부 버전 변환·품질 제한은 [버전 동기화](version-sync.md)가 원본이다.
 
 ## 경계와 명령
 
@@ -83,3 +83,7 @@ Python 3.11 이상의 `python`을 기본으로 사용하고 없거나 구버전�
 `--check pass`는 update의 명시적인 1회 앱 검사 생략이다. 기본값이나 다음 업데이트의 설정으로 저장하지 않는다. Core·Skill·Baseline 검사와 기존 품질 차단은 유지하며 실제 앱 검사 통과로 기록하지 않는다. 설치 설정 `spec-thread-install.json`의 app_validation은 pending/passed/failed/skipped/structure_only와 출처를 저장한다. 실패 시 성공 설치 버전을 기록하지 않고 품질 차단을 적용한다. 새 프로젝트에 확정 Feature가 없고 앱 검사 명령도 없으면 Baseline 구조 검사만 수행했다고 구분한다. 다음 일반 update는 최신 등록 정책·저장된 유효 검사로 다시 검증한다. Monitor의 설치와 품질 상세에서도 앱 검사 상태를 구분하며 과거 기록이 없으면 미확인으로 표시한다.
 
 설치 검사의 기본 입력은 실제 앱 소스·테스트·템플릿 등 기존 input_files 범위이며 정책을 재사용하면 verification.yaml도 포함한다. 이는 Work Item별 Gate 입력 정의를 자동으로 완성하거나 과거 PASS를 다시 승인하는 기능이 아니다. 개발 중 의존 파일 누락은 기존 Gate 정의·갱신과 재검증 절차에서 보완한다.
+
+## 선택 참조 설치
+
+Core 0.8.0은 선택한 에이전트의 네이티브 개발 Skill 하위 `references/*.md`도 같은 설치·버전 일치·해시 검사의 관리 대상으로 배포한다. 사용자는 기존 로컬 배포본의 install/update 두 명령을 그대로 사용한다. 별도 참조 설치나 네이티브 공식 Spec Kit 수정은 필요하지 않다. [누적 업데이트](version-sync.md)와 [선택 로딩 계약](07-agent-runtime.md)을 따른다.

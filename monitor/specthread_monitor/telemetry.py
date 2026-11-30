@@ -37,7 +37,7 @@ def claude_usage(raw, roots):
             selected={k:v for k,v in usage.items() if k in keys and type(v) is int and 0<=v<=10**12}
             if 'input_tokens' in selected and 'output_tokens' in selected:messages[message['id']]=selected
         if not messages:return None
-        return {'usage':{k:sum(u.get(k,0) for u in messages.values()) for k in keys},'usage_cumulative':True,'usage_partial':size>LIMIT}
+        return {'usage':{k:sum(u[k] for u in messages.values()) for k in keys if all(k in u for u in messages.values())},'usage_cumulative':True,'usage_partial':size>LIMIT}
     except (OSError,ValueError,TypeError,RuntimeError):return None
 
 
@@ -100,3 +100,45 @@ def codex_usage(session, roots, *, transcript_path=None):
             except (OSError,ValueError,TypeError,RuntimeError):continue
     except (OSError,ValueError,TypeError,RuntimeError,OverflowError):pass
     return None
+
+
+USAGE_FIELDS=('input','output','cache_read','cache_write','reasoning','total')
+
+
+def scoped_usage(value):
+    """Validate the bounded numeric aggregate carried in existing local observations."""
+    from .events import WORK_ID,GATE_STAGES
+    if not isinstance(value,list) or len(value)>8:return []
+    result=[]
+    for row in value:
+        if not isinstance(row,dict) or not isinstance(row.get('work'),str) or not WORK_ID.fullmatch(row['work']):return []
+        if row.get('phase') is not None and row.get('phase') not in GATE_STAGES:return []
+        if any(row.get(k) is not None and (type(row[k]) is not int or not 0<=row[k]<=10**12) for k in USAGE_FIELDS):return []
+        result.append({k:row.get(k) for k in ('work','phase',*USAGE_FIELDS)})
+    return result
+
+
+def usage_intervals(event, previous, agent):
+    """Attribute only contiguous complete cumulative samples within one explicit scope.
+
+    Boundary changes, missing metrics, partial transcripts and counter resets do
+    not allocate a session lifetime to a Work Item. The result is observed deltas,
+    never a claim of complete Work/phase accounting.
+    """
+    from .events import token_usage,observed_gate_work
+    if previous.get('session_id') != event.get('session_id'):
+        return []
+    old=token_usage(previous,agent);new=token_usage(event,agent)
+    scopes=scoped_usage(previous.get('usage_scopes'))
+    a=observed_gate_work(previous);b=observed_gate_work(event)
+    if not old or not new or not old['cumulative'] or not new['cumulative'] or old['partial'] or new['partial'] or not a or a!=b:
+        return scopes
+    if new['input']<old['input'] or new['output']<old['output'] or new['total']<old['total']:return scopes
+    delta={k:new[k]-old[k] if new.get(k) is not None and old.get(k) is not None and new[k]>=old[k] else None for k in USAGE_FIELDS}
+    row=next((r for r in scopes if (r['work'],r['phase'])==(b['work'],b.get('phase'))),None)
+    if row is None:
+        if len(scopes)>=8:return scopes # bounded retention; UI explicitly labels the observed subset
+        row={'work':b['work'],'phase':b.get('phase'),**delta};scopes.append(row)
+    else:
+        for k in USAGE_FIELDS:row[k]=row[k]+delta[k] if row.get(k) is not None and delta[k] is not None else None
+    return scopes

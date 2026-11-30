@@ -56,12 +56,30 @@ def query(root, *, feature=None, work=None, history=False, document=None, sectio
     if work:
         from .gates import work_item
         _,item=work_item(root,work)
-        return {'work_item':item}
+        if history: return {'work_item':item}
+        from .gates import latest_revision
+        from .evidence import current_result
+        fields = ('id','status','kind','declared_features','actual_features','related_work_item',
+                  'request_context','development_context','findings','developer','started_at','completed_at')
+        current = {key:deepcopy(item[key]) for key in fields if key in item}
+        revision = None
+        if item.get('gate_revisions'):
+            try: revision = latest_revision(root,item)
+            except ValueError as error:
+                # A read must remain usable for repair/restore without asserting PASS.
+                current['gate_state'] = {'status':'BLOCKED','reason':str(error)}
+        current['gates'] = [{'id':gate['id'],'required':gate['required'],
+                             'status':current_result(root,(item.get('gate_results',{}).get(gate['id']) or [None])[-1],{**gate,'revision':revision['hash']})}
+                            for gate in revision['gates']] if revision else []
+        verification=item.get('verification',{})
+        current['verification'] = deepcopy(verification.get('revisions', [])[-1]) if verification.get('revisions') else {}
+        current['procedures'] = {key:deepcopy(rows[-1]) for key,rows in verification.get('steps',{}).items() if rows}
+        return {'work_item':current,'detail':'Use query --work ID --history only for required historical evidence.'}
     if not feature:raise ValueError('Feature, Work Item 또는 문서의 명시적 식별자가 필요합니다')
     index=read_document(root,'features.yaml')
     row=next((row for row in index['features'] if row['id']==feature),None)
     if row is None:raise ValueError('등록 Feature가 없습니다')
-    result={'feature':row,'source_map':[r for r in read_document(root,'source-map.yaml')['mappings'] if r['feature_id']==feature],
+    result={'feature':row,'source_map':[r for r in read_document(root,'source-map.yaml')['mappings'] if r['feature_id']==feature and (row['status']=='active' or history)],
             'verification':{'project':read_document(root,'verification.yaml')['project'],
                             'feature':read_document(root,'verification.yaml')['features'].get(feature)},
             'artifacts':{name:f"{row['spec_path']}/{name}" for name in ('spec.md','plan.md','tasks.md') if project_path(root,f"{row['spec_path']}/{name}").is_file()}}

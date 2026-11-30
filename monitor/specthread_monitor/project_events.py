@@ -31,23 +31,26 @@ def record(root, agent, event):
     # keeps the link available after the original command leaves the 256-event tail.
     from .events import observed_gate_work, token_usage
     event = dict(event)
+    fresh_usage=token_usage(event,agent) is not None
     needs_work=observed_gate_work(event) is None
     needs_usage=token_usage(event,agent) is None
-    if needs_work or needs_usage:
-        session = event.get("session_id")
-        if isinstance(session,str):
-            for _, previous in reversed(read(root)):
-                if previous.get("agent")==agent and previous.get("session_id")==session:
-                    link=observed_gate_work(previous)
-                    if needs_work and link:
-                        event["gate_work"]={"work":link["work"],"phase":None}
-                        needs_work=False
-                    if needs_usage and previous.get('usage_cumulative') is True and token_usage(previous,agent) is not None:
-                        event['usage']={key:value for key,value in previous['usage'].items()
-                                        if key in ('input_tokens','output_tokens','cached_input_tokens','cache_read_input_tokens','cache_creation_input_tokens','cache_write_input_tokens','total_tokens') and type(value) is int and 0<=value<=10**12}
-                        event.update(usage_cumulative=True,usage_partial=previous.get('usage_partial') is True)
-                        needs_usage=False
-                    if not needs_work and not needs_usage:break
+    session = event.get("session_id")
+    if isinstance(session,str):
+        for _, previous in reversed(read(root)):
+            if previous.get("agent")==agent and previous.get("session_id")==session:
+                from .telemetry import usage_intervals, scoped_usage
+                # Calculate before carrying an old Work link: a missing fresh scope is not proof.
+                event["usage_scopes"] = usage_intervals(event,previous,agent) if fresh_usage else scoped_usage(previous.get("usage_scopes"))
+                link=observed_gate_work(previous)
+                if needs_work and link:
+                    event["gate_work"]={"work":link["work"],"phase":None}
+                    needs_work=False
+                if needs_usage and previous.get('usage_cumulative') is True and token_usage(previous,agent) is not None:
+                    event['usage']={key:value for key,value in previous['usage'].items()
+                                    if key in ('input_tokens','output_tokens','cached_input_tokens','cache_read_input_tokens','cache_creation_input_tokens','cache_write_input_tokens','total_tokens','reasoning_output_tokens','reasoning_tokens') and type(value) is int and 0<=value<=10**12}
+                    event.update(usage_cumulative=True,usage_partial=previous.get('usage_partial') is True)
+                    needs_usage=False
+                break
     event = {**event, "agent": agent, "observed_at": time.time()}
     identifier = f"{time.time_ns()}-{secrets.token_hex(6)}"
     pending = folder / f"{identifier}.tmp"

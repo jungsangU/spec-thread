@@ -264,7 +264,7 @@ def main():
         parser.error('이미 설치된 프로젝트입니다. update 또는 install --monitor를 실행하세요.')
     print(f'대상 프로젝트: {target}\n사용 AI: {agent}\nCore 원본: {source}', flush=True)
     sync = source / 'sync'
-    files = (sorted((source / 'src/sdd_core').rglob('*.py')) + sorted((source / 'src/sdd_core/skills').glob('*.md'))
+    files = (sorted((source / 'src/sdd_core').rglob('*.py')) + sorted((source / 'src/sdd_core/skills').rglob('*.md'))
              + sorted((sync / 'specthread_sync').glob('*.py')) + [source / 'pyproject.toml', sync / 'pyproject.toml'])
     digest = hashlib.sha256()
     for path in files:

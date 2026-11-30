@@ -165,7 +165,11 @@ def update_sources(root, base, updated):
         id=row['feature_id'];require_reference(id,ids,'mapping.feature_id')
         if id in seen:raise ValueError('중복 Source Map Feature')
         seen.add(id)
-        for name in source_paths(row['sources']):
+        previous=next((value for value in current['mappings'] if value['feature_id']==id),None)
+        names=source_paths(row['sources'])
+        if previous==row:continue
+        if len(row['sources'])!=len(names):raise ValueError('중복 Source Map 경로')
+        for name in names:
             if id in active and not project_path(root,name).is_file():raise ValueError('Source Map 파일 없음')
     write_document(root,'source-map.yaml',doc)
 
@@ -185,8 +189,23 @@ def update_source_records(root, changes):
         seen.add(identifier)
         old=next((row for row in updated['mappings'] if row['feature_id']==identifier),None)
         if change['expected']!=(content_hash(old) if old is not None else None):raise ValueError('Source Map 레코드가 변경됐습니다')
-        updated['mappings']=[row for row in updated['mappings'] if row['feature_id']!=identifier]
+        replacement = None
         if change['sources'] is not None:
             if not isinstance(change['sources'],list):raise ValueError('sources는 배열 또는 명시적 삭제 null입니다')
-            updated['mappings'].append({'feature_id':identifier,'sources':change['sources']})
+            previous = {source['path']: source for source in old['sources']} if old else {}
+            sources = []
+            for source in change['sources']:
+                from .baseline import mapping, nonempty
+                source = mapping(source, 'source'); path = nonempty(source.get('path'), 'source.path')
+                merged = {**previous.get(path, {}), **source}
+                found=next((entry for entry in sources if entry['path']==path),None)
+                if found is not None and found!=merged:raise ValueError('같은 Source Map 경로의 부가정보 충돌')
+                if found is None: sources.append(merged)
+            positions = {source['path']: index for index, source in enumerate(old['sources'])} if old else {}
+            sources.sort(key=lambda source:positions.get(source['path'],len(positions)))
+            replacement = {**(old or {}), 'feature_id': identifier, 'sources': sources}
+        if old == replacement: continue
+        position = updated['mappings'].index(old) if old is not None else len(updated['mappings'])
+        updated['mappings']=[row for row in updated['mappings'] if row['feature_id']!=identifier]
+        if replacement is not None: updated['mappings'].insert(position, replacement)
     update_sources(root,dict(base),updated)

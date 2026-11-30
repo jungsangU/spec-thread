@@ -45,9 +45,15 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $project = Join-Path $env:RUNNER_TEMP 'SpecThread Monitor sample'
+          $project = Join-Path $env:RUNNER_TEMP 'SpecThread 한글 앱 🌿'
+          $env:PYTHONUTF8 = '0'
+          $env:PYTHONIOENCODING = 'cp949'
           New-Item -ItemType Directory $project | Out-Null
           python specthread install --project "$project" --agent claude --yes --monitor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $architecture = Join-Path $project '.specify/baseline/architecture.md'
+          [IO.File]::WriteAllText($architecture, "# 한글 설계 🌿`n", [Text.UTF8Encoding]::new($false))
+          python specthread update --project "$project" --agent claude --yes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $project 'monitor.cmd') --help
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

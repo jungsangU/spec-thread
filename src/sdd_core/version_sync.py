@@ -70,6 +70,12 @@ LEGACY_HASHES = {
     },
     RETIRED: {"a0845458f6d89eca648c37974745de424f707e86684d3b102ac4e345410d6b92"},
 }
+# Exact managed Core 0.7.0 bundles; locally edited instructions remain protected.
+LEGACY_HASHES['sdd-init'].add('979d73a65e0fc3ffe887b3dc37e9a79ac550da17f107939643cd70d6d0eee3a7')
+LEGACY_HASHES['sdd-develop'].add('19265e3a3ceded0bf0446031b56ccac2c6e2a58ff2266749910b57c71907503c')
+LEGACY_HASHES['sdd-sync'].add('febe538bf3c95c1fe95ba2ce97ed6c5e007b0ecc7ce1b6047a04f687aad99600')
+LEGACY_HASHES['sdd-mode'].add('b4b6fa57b5df43570a21a026730e6e9e15f4d8372d2145faa8476c10b6374be2')
+
 MIGRATIONS = {
     "0.1.0": ("0.2.0", "path-only-source-map"),
     "0.2.0": ("0.3.0", "feature-lifecycle-and-gates"),
@@ -78,6 +84,7 @@ MIGRATIONS = {
     "0.5.0": ("0.5.1", "scoped-development-skill-policy"),
     "0.5.1": ("0.6.0", "isolated-work-items-and-cooperative-concurrency"),
     "0.6.0": ("0.7.0", "fileless-integrated-development"),
+    "0.7.0": ("0.8.0", "selective-skill-references"),
 }
 
 
@@ -142,10 +149,20 @@ def bundle():
             for name in ACTIVE}
 
 
+def reference_bundle():
+    resource = files("sdd_core").joinpath("skills/references")
+    return {f"sdd-develop/references/{entry.name}": entry.read_bytes()
+            for entry in resource.iterdir() if entry.name.endswith(".md")}
+
+
+def reference_paths(agent):
+    return {f"{FOLDERS[agent]}/skills/{name}": data for name, data in reference_bundle().items()}
+
+
 def skill_record(agent, skills):
     return {"agent": agent, "core_version": __version__, "skills": {
         name: digest(contents) for name, contents in skills.items()
-    }}
+    }, "references": {name: digest(data) for name, data in reference_bundle().items()}}
 
 
 def runner_bytes(python=None, package=None):
@@ -214,6 +231,9 @@ def require_skills(root, agent):
     for name, contents in skills.items():
         if read_file(root, skill_path(agent, name)) != contents:
             raise ValueError(f"설치 Skill 내용 불일치: {name}")
+    for name, contents in reference_paths(agent).items():
+        if read_file(root, name) != contents:
+            raise ValueError(f"설치 Skill 참조 내용 불일치: {name}")
     if read_file(root, skill_path(agent, RETIRED)) is not None:
         raise ValueError("폐기된 sdd-commit Skill이 남아 있습니다")
 
@@ -246,6 +266,7 @@ def install_skills(root, agent):
     if (project is not None or previous is not None) and previous != skill_record(agent, skills):
         raise ValueError("기존 Skill은 version-sync로 동기화하세요")
     paths = {skill_path(agent, name): contents for name, contents in skills.items()}
+    paths.update(reference_paths(agent))
     paths[RUNNER] = runner_output(root, project)
     for name in (*paths, PROJECT, skill_marker(agent)):
         managed_path(root, name)
@@ -389,6 +410,17 @@ def plan_sync(root, config, *, skip_quality=False, retry_setup=False):
             raise ValueError(f"사용자 수정 또는 출처 미확인 Skill: {path}")
         outputs[path] = replacement
 
+    previous_references = skill_info.get("references", {}) if skill_info else {}
+    for path, data in reference_paths(agent).items():
+        existing = read_file(root, path)
+        if existing == data:
+            continue
+        key = path.split("/skills/", 1)[1]
+        # An unknown destination must not be overwritten, even on an old install.
+        if existing is not None and digest(existing) != previous_references.get(key):
+            raise ValueError(f"사용자 수정 또는 출처 미확인 Skill 참조: {path}")
+        outputs[path] = data
+
     if skill_info != skill_record(agent, skills):
         outputs[skill_marker(agent)] = json_bytes(skill_record(agent, skills))
 
@@ -435,6 +467,7 @@ def plan_sync(root, config, *, skip_quality=False, retry_setup=False):
     checks = [] if skip_quality else quality_plan(config, {feature["id"] for feature in features})
     validation_paths = {
         PROJECT, RUNNER, skill_marker(agent), *(skill_path(agent, name) for name in (*ACTIVE, RETIRED)),
+        *reference_paths(agent),
         *(BASELINE + name for name in ("project.md", "architecture.md", "decisions.md",
                                         "features.yaml", "source-map.yaml", "work-items.yaml", "verification.yaml")),
         *(f"{feature['spec_path']}/{name}" for feature in all_features for name in ("spec.md", "plan.md")),
