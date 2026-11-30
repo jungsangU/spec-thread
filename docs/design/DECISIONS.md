@@ -1,6 +1,6 @@
 # 설계 결정 기록
 
-현재 설계 2.0. 2026-11-21부터의 결정과 후속 변경 근거를 보존한다. 현재 상세 계약은 [주제별 원본](README.md), 구현·검증의 진행 상태는 [미결정 백로그](OPEN-ISSUES.md)에 연결한다.
+현재 설계 2.1. 2026-11-21부터의 결정과 후속 변경 근거를 보존한다. 현재 상세 계약은 [주제별 원본](README.md), 구현·검증의 진행 상태는 [미결정 백로그](OPEN-ISSUES.md)에 연결한다.
 
 | ID | 결정 | 결정 이유 |
 | --- | --- | --- |
@@ -129,3 +129,37 @@
 통합 작업 지시서 5·8·10·12절에 따라 Team과 Sync를 독립적으로 설치하고, 프로젝트당 Publisher 한 명이 명시적으로 발행한다. 로컬 Core의 완료 및 통합 정책은 유지한다. 상세 계약은 [Team 및 Sync](team.md)를 따른다.
 
 11.2절 자료에 대한 사용자 후속 결정으로, 이번 발행 범위에는 필수 구조화 정보만 포함한다. 상세 아키텍처·API 계약·데이터 모델·상세 Evidence 원본은 제외한다. [발행 입력과 보안](team.md#발행-입력과-보안)
+
+## 2026-11-30 설계2.1 · 개발 실행·입력·산출물 경량화
+
+사용자 통합 지시서 결정85~100과 Minor 선택이 근거다. 최신 Team 브랜치의 수행자/개발 맥락/발행 계약을 유지한다. 기존 L1~L4·최소 수정·PASS 정책을 반복 선언하는 데 그치지 않고 실제 실행기와 기본 Skill 경로를 변경한다.
+
+| ID | 확정 결정·선택 이유 | 원본 |
+| --- | --- | --- |
+| ST-85 | 초기 공통 정보만 필요 시 로딩·최초 명령 fallback, 별도 요약/캐시 없음 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-86 | 동일 세션의 유효 사실을 후속 Work에 재사용·관련 변화만 재조회, 다른 Work PASS 제외 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-87 | 명시 Feature/Work/문서 절 선택 조회·전체 Baseline/이력 기본 반환 제외 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-88 | Default No Artifact·생성/소비/보존 관계 조사 후 운반·중복 파일 제거 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-89 | 공식 출력은 실질 변경과 선택 Skill의 실제 필수 계약에 따라 최소 갱신 | [spec-kit-integration.md](spec-kit-integration.md) |
+| ST-90 | 기존 Baseline 유지·결정론적 ID/상태/실행/시각 자동 기록·의미 맥락 보존 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-91 | 검증 수행과 별도 보고서 분리·실제 재현 Evidence/유효성 유지 | [06-verification.md](06-verification.md) |
+| ST-92 | 데이터 제거/내부 함수/argv/stdin/호환 파일 순서·공통 검증·입력 제한·운반 JSON 미생성 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-93 | 정보별 기존 원본과 과거 Work 맥락 구분·반복 데이터 왕복 제거 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-94 | 현재 spec/plan 가독성·관련 부분만 수정·과거 내역 누적/가독성 Gate 없음 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-95 | 이력은 재발/특이 로직/재개/불확실성 등 필요할 때 관련 레코드만 조회 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-96 | 기존 Lightweight 통합 진입/준비/완료 경로·신규 Fast/Micro 없음 | [04-artifact-lifecycle.md](04-artifact-lifecycle.md) |
+| ST-97 | 기존 함수로 Core 상위 명령 통합·짧은 원자 준비·최소 응답·승인 유지 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-98 | 품질·Monitor·Team·병렬·버전 호환 보존·기존 파일 자동 일괄 삭제 금지 | [team.md](team.md) |
+| ST-99 | 위험도와 독립된 최소 충분 L1~L4를 Gate에 기록·불필요 서버/인프라 제외 | [06-verification.md](06-verification.md) |
+| ST-100 | 같은 Work의 의존/환경/데이터/증거 유효성으로 선택 재실행·환경 재사용과 PASS 구분 | [06-verification.md](06-verification.md) |
+
+## Windows·Claude 오류 수정 및 관측·발행 개선
+
+사용자의 2026-11-30 Windows·Claude 버그 재현 설명과 전체 개선 승인이 근거다. 미배포 설계2.1/Core0.7.0에 포함하며 독립된 버전 증가 없이 기존 계약을 아래 범위에서 보완한다.
+
+| ID | 결정·근거 | 원본 |
+| --- | --- | --- |
+| ST-101 | Windows는 python/python3 후보 검사, 명시 Python·ASCII .cmd 진입, 인자 배열과 -m 실행, 자손 UTF-8을 적용한다. 확장자 연결·execv의 Windows 인자 손실을 피한다 | [설치](installation.md) |
+| ST-102 | 진행 중 Work가 있어도 완료 기록만 발행한다. 불완전 매핑·검증은 제외하고 부분 발행 누락은 중앙 삭제로 해석하지 않는다. 진행 중 Feature는 기존 발행 내용을 덮어쓰지 않고 원본 반영 저널 차단·인증·해시·완료 이력 불변은 유지한다 | [Team](team.md) |
+| ST-103 | Reader·CEO는 사용자 명시 해제까지 프로젝트별 설정을 유지한다. 브라우저 heartbeat 만료를 폐기하되 기존 역할 권한·프로젝트 경계·Core의 구체적 위임 계약은 유지한다 | [Monitor](monitor.md) |
+| ST-104 | 작업 요건/목적·실제 실행/벽시계 시간·제공된 토큰을 출처와 범위에 맞게 표시한다. 미수집을 추정하지 않고 명시 Work 연결만 사용한다. Team 캐릭터는 확대·고정하며 버튼/탐색을 일관화한다 | [Monitor](monitor.md) · [Team](team.md) |

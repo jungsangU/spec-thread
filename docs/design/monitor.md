@@ -1,6 +1,6 @@
 # SpecThread Monitor
 
-설계 2.0 · 사용자 승인 2026-11-23. 선택 설치 모듈은 지정한 프로젝트를 읽어 화면을 제공한다. [사전 검토와 사용자 제공 시각 레퍼런스](../validation/monitor-design-review.md)
+설계 2.1 · 사용자 승인 2026-11-23. 선택 설치 모듈은 지정한 프로젝트를 읽어 화면을 제공한다. [사전 검토와 사용자 제공 시각 레퍼런스](../validation/monitor-design-review.md)
 
 ## 요구사항과 경계
 
@@ -51,7 +51,7 @@
 
 ### 관리자 좌석과 에이전트 실행 권한
 
-Reader와 CEO 버튼으로 앞쪽 소파에 앉은 머리띠 캐릭터를 각각 표시한다. Reader는 활성화한 프로젝트의 지원 조회 명령에 한해 해당 에이전트 PermissionRequest에 allow를 반환한다. 열린 브라우저에서 활성화가 갱신되며 마지막 갱신 뒤 최대 10초 안에 해제된다. CEO를 사용자 화면에서 켜면 같은 프로젝트 루트에서 Monitor Hook으로 들어오는 네이티브 PermissionRequest에 allow를 반환한다. 브라우저의 갱신이 멈추면 최대 10초 뒤 만료된다. 에이전트의 자체 차단·검증과 SpecThread Core의 별도 승인 계약이 적용된다. 현재 Gate·권한 확인 상태는 원래 출처의 결과를 표시한다. SpecThread는 같은 프로젝트에서 CEO가 활성 상태인 동안 `verification-policy`, `profile`, `gates`, `gate-refresh`의 구체적 승인에 `--ceo-confirm HASH`를 제공한다. 현재 미리보기와 필수 검사 규칙을 그대로 검증한다. Reader는 Core 위임에 참여하지 않는다. 위임은 프로젝트 기준으로 적용하며 개별 에이전트 세션마다 권한을 따로 저장하지 않는다.
+Reader와 CEO 버튼으로 앞쪽 소파에 앉은 머리띠 캐릭터를 각각 표시한다. Reader는 활성화한 프로젝트의 지원 조회 명령에 한해 해당 에이전트 PermissionRequest에 allow를 반환한다. 활성 설정은 프로젝트 밖 사용자 상태에 저장하며 사용자가 직접 끌 때까지 유지한다. CEO를 사용자 화면에서 켜면 같은 프로젝트 루트에서 Monitor Hook으로 들어오는 네이티브 PermissionRequest에 allow를 반환한다. 브라우저 종료·새로고침·관측 중단으로 자동 해제하지 않는다. 화면은 서버의 저장 상태를 다시 읽으며 POST 실패를 임의의 꺼짐으로 표시하지 않는다. 기존 만료형 기록은 만료를 유지하고 사용자가 다시 켤 때 영구 설정으로 바꾼다. 에이전트의 자체 차단·검증과 SpecThread Core의 별도 승인 계약이 적용된다. 현재 Gate·권한 확인 상태는 원래 출처의 결과를 표시한다. SpecThread는 같은 프로젝트에서 CEO가 활성 상태인 동안 `verification-policy`, `profile`, `gates`, `gate-refresh`의 구체적 승인에 `--ceo-confirm HASH`를 제공한다. 현재 미리보기와 필수 검사 규칙을 그대로 검증한다. Reader는 Core 위임에 참여하지 않는다. 위임은 프로젝트 기준으로 적용하며 개별 에이전트 세션마다 권한을 따로 저장하지 않는다.
 
 ## 실행 구조
 
@@ -92,3 +92,15 @@ Core 0.5.0의 verification.yaml을 관측 파일에 포함한다. Work Item 상�
 대시보드의 세션 카드, 캐릭터와 현재 세션 신호는 관측 상태가 `working` 또는 `recent`인 세션만 표시한다. 오른쪽 세션 활동은 고정된 표시 높이 안에서 모든 해당 세션을 스크롤할 수 있다. 종료·장기 미활동·상태 미확인 세션은 세션 상세에서 보존 범위 안의 기록으로 본다.
 
 상세 메뉴에서는 확인 요청, Discovery 차단, Gate 검토, 산출물 누락, 변경 충돌과 복수 세션 관측을 건수로 표시하고 같은 기준으로 목록을 좁힐 수 있다. Pipeline은 현재 필수 Gate 충족, 태스크 측정 공백과 원본에 반영되지 않은 통합 후보를 한 화면에서 비교한다.
+
+## 경량 Core 관측
+
+통합 명령도 기존 Work 상태·절차·Gate 결과·실제 실행 시간·Evidence를 기록한다. 선택 test_level/test_reason은 기존 Gate 상세에 표시한다. 관측을 위해 Agent가 별도 진행/완료 요약 파일을 만들지 않는다. session/query/develop 명령은 Monitor를 개발 제어기로 바꾸거나 Reader/CEO 권한을 확대하지 않는다. 현재 증거와 종료 당시 기록, 원본과 사본 Scope를 계속 구분한다.
+
+## 작업 맥락·시간·토큰 표시
+
+세션 주제는 명시적으로 연결된 Work Item의 요청 목적, 개발 변경 맥락, Feature 이름 순으로 보완한다. 기존 Gate 명령뿐 아니라 `develop-prepare`·`develop-finish`의 Work UUID와 `develop-enter` 실제 반환값의 Work UUID를 연결한다. 마지막으로 수정된 Work를 같은 폴더의 모든 세션에 추정 배정하지 않는다. 메인 작업 카드·Work 상세에는 기록된 배경/요건·수행자·필수 절차/필수 Gate의 현재 통과 수·개발 방향/결과를 보여 준다. 완료 이력은 세션 종료와 무관하게 기존 Baseline에서 조회한다.
+
+Work 경과 시간은 시작~완료/현재의 벽시계 시간이며 대기 시간을 포함한다. Gate 소요 시간은 실제 실행 기록의 duration을 합산하고 재사용한 실행을 중복 합산하지 않는다. 절차별 시간은 기존 `elapsed_seconds`가 있을 때만 표시한다. 모델의 순수 작업 시간으로 해석하지 않는다.
+
+토큰은 제공된 실제 사용량만 사용한다. Codex의 누적 token_count, Claude 결과의 usage 또는 해당 프로젝트·세션임을 확인한 Claude Stop transcript의 수치만 읽는다. transcript 조회는 Claude 설정의 projects 하위·동일 세션 파일·허용 프로젝트 cwd·최대 2MiB로 제한하고 메시지 본문은 관측 로그에 저장하지 않는다. 같은 assistant 메시지의 청크는 ID로 중복 제거한다. 잘린 범위는 관측분으로 표시한다. Claude 캐시 read/write는 별도 사용량이고 Codex cached는 input의 부분집합이므로 총량에서 중복 가산하지 않는다. 세션 합계는 현재 관측 범위이며 프로젝트 생애 전체 토큰으로 표시하지 않는다. 수집되지 않은 값은 0으로 추정하지 않고 ‘미수집’으로 표시한다. Team 전송 범위에는 추가하지 않는다.

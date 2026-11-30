@@ -75,13 +75,48 @@ def merge_changes(before, ours, current, path=''):
 
 
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+_staged = ContextVar('sdd_work_item_transaction', default=None)
+
+
+@contextmanager
+def staged_work(root):
+    """One short metadata-locked transaction; no disk writes until full validation."""
+    from .concurrency import project_lock
+    with project_lock(root):
+        before = read_document(root, 'work-items.yaml')
+        state = {'root': root.resolve(), 'document': dict(before), 'commit': False}
+        token = _staged.set(state)
+        try:
+            yield state
+        except BaseException:
+            raise
+        else:
+            _staged.reset(token)
+            token = None
+            if state['commit']:
+                after = Document(before);after.clear();after.update(state['document'])
+                write_document(root, 'work-items.yaml', after)
+        finally:
+            if token is not None:_staged.reset(token)
+
+
 def read_document(root, name):
+    state = _staged.get()
+    if state is not None and state['root']==root.resolve() and name=='work-items.yaml':
+        return Document(deepcopy(state['document']))
     path = project_path(root, f".specify/baseline/{name}")
     return Document(mapping(yaml.load(path.read_text(encoding="utf-8"), Loader=BaselineLoader), name))
 
 
 @metadata_transaction
 def write_document(root, name, data):
+    state = _staged.get()
+    if state is not None and state['root']==root.resolve():
+        if name!='work-items.yaml':raise ValueError('개발 준비는 Work Item 외 기록을 변경할 수 없습니다')
+        state['document']=merge_changes(data.original,dict(data),state['document']) if isinstance(data,Document) else deepcopy(dict(data))
+        return
     path = project_path(root, f".specify/baseline/{name}")
     if path != root.resolve() / ".specify/baseline" / name:
         raise ValueError("Baseline 관리 파일은 심볼릭 링크를 사용할 수 없습니다")
@@ -133,3 +168,25 @@ def update_sources(root, base, updated):
         for name in source_paths(row['sources']):
             if id in active and not project_path(root,name).is_file():raise ValueError('Source Map 파일 없음')
     write_document(root,'source-map.yaml',doc)
+
+
+@metadata_transaction
+def update_source_records(root, changes):
+    """Patch explicitly named mapping records without echoing the whole Source Map."""
+    from .evidence import content_hash
+    if not isinstance(changes,list) or not changes:raise ValueError('Source Map 변경 배열이 필요합니다')
+    base=read_document(root,'source-map.yaml');updated=deepcopy(dict(base));seen=set()
+    registered={row['id'] for row in read_document(root,'features.yaml')['features']}
+    for change in changes:
+        if not isinstance(change,dict) or set(change)!={'feature_id','expected','sources'}:raise ValueError('feature_id/expected/sources가 필요합니다')
+        identifier=change['feature_id']
+        if not isinstance(identifier,str) or identifier in seen:raise ValueError('중복/잘못된 Feature 변경')
+        if identifier not in registered:raise ValueError('등록 Feature가 아닙니다')
+        seen.add(identifier)
+        old=next((row for row in updated['mappings'] if row['feature_id']==identifier),None)
+        if change['expected']!=(content_hash(old) if old is not None else None):raise ValueError('Source Map 레코드가 변경됐습니다')
+        updated['mappings']=[row for row in updated['mappings'] if row['feature_id']!=identifier]
+        if change['sources'] is not None:
+            if not isinstance(change['sources'],list):raise ValueError('sources는 배열 또는 명시적 삭제 null입니다')
+            updated['mappings'].append({'feature_id':identifier,'sources':change['sources']})
+    update_sources(root,dict(base),updated)

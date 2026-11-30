@@ -53,7 +53,8 @@ def mapping(value, field):
 def read_records(root, filename, key):
     path = project_path(root, f".specify/baseline/{filename}")
     try:
-        data = mapping(yaml.load(path.read_text(encoding="utf-8"), Loader=BaselineLoader), filename)
+        from .records import read_document
+        data = read_document(root,filename)
         return [mapping(row, key) for row in sequence(data.get(key), key)]
     except (yaml.YAMLError, ValueError) as error:
         raise ValueError(f"{filename}: {error}") from error
@@ -119,6 +120,7 @@ def ensure_project_id(root, *, fork_from=None):
 
     document = read_document(root, "features.yaml")
     current = document.get("project_id")
+    if current is not None and (not isinstance(current,str) or str(UUID(current))!=current):raise ValueError("유효한 프로젝트 UUID가 필요합니다")
     if fork_from is not None and current != fork_from:
         raise ValueError("분기 확인 UUID가 기존 프로젝트 ID와 일치하지 않습니다")
     if current is None or fork_from is not None:

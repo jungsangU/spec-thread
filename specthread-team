@@ -16,7 +16,11 @@ ROOT = Path(__file__).resolve().parent
 DEFAULT_PORT = 8443
 
 
+def utf8_env():
+    return {**os.environ,'PYTHONUTF8':'1','PYTHONIOENCODING':'utf-8'}
+
 def run(*args, **kwargs):
+    kwargs.setdefault('env',utf8_env())
     return subprocess.run(args, check=True, **kwargs)
 
 
@@ -25,7 +29,7 @@ def runtime_python(runtime):
 
 
 def team_command(python, database):
-    return [str(python), "-c", "from specthread_team.cli import main; raise SystemExit(main())",
+    return [str(python), "-X", "utf8", "-m", "specthread_team.cli",
             "--database", str(database)]
 
 
@@ -43,7 +47,7 @@ def install(runtime, database, ssl_trust=True):
     run(str(python), "-m", "pip", "install", *pip_options, str(ROOT / "team"))
     if database.is_file():
         run(*team_command(python, database), "prepare-local")
-    print("Team 설치 완료. python3 specthread-team start 로 시작하세요.")
+    print("Team 설치 완료. python specthread-team start 로 시작하세요.")
 
 
 def certificate(data):
@@ -80,6 +84,9 @@ def has_pm(database):
 
 
 def main():
+    os.environ.update(PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
+    for stream in (sys.stdin,sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8',errors='replace')
     parser = argparse.ArgumentParser(description="SpecThread Team 로컬 설치 및 실행")
     parser.add_argument("action", choices=("install", "start"))
     parser.add_argument("--data-dir", type=Path, default=ROOT / "team-data")
@@ -97,10 +104,11 @@ def main():
     if args.action != "install" and args.ssl_trust is not None:
         parser.error("--ssl-trust 및 --no-ssl-trust는 install에서 사용하세요.")
     if sys.version_info < (3, 11):
-        for name in ("python3.14", "python3.13", "python3.12", "python3.11"):
+        for name in ("python", "python3", "python3.14", "python3.13", "python3.12", "python3.11"):
             candidate = shutil.which(name)
-            if candidate:
-                os.execv(candidate, [candidate, str(Path(__file__).resolve()), *sys.argv[1:]])
+            if candidate and os.path.realpath(candidate)!=os.path.realpath(sys.executable):
+                check=subprocess.run([candidate,"-X","utf8","-c","import sys;sys.exit(sys.version_info < (3,11))"],capture_output=True,env=utf8_env())
+                if check.returncode==0:return subprocess.call([candidate,"-X","utf8",str(Path(__file__).resolve()),*sys.argv[1:]],env=utf8_env())
         raise ValueError("Python 3.11 이상으로 실행하세요.")
     if not 1 <= args.port <= 65535:
         parser.error("--port는 1~65535여야 합니다.")
@@ -119,7 +127,7 @@ def main():
         return
     python = runtime_python(runtime)
     if not python.is_file():
-        raise ValueError("먼저 python3 specthread-team install 을 실행하세요.")
+        raise ValueError("먼저 python specthread-team install 을 실행하세요.")
     if args.http:
         url = f"http://127.0.0.1:{args.port}"
     else:
@@ -128,14 +136,14 @@ def main():
     command = team_command(python, database)
     if not has_pm(database):
         print("처음 실행합니다. PM 계정 pm의 비밀번호를 설정하세요.", flush=True)
-        result = subprocess.run([*command, "create-pm", "pm"])
+        result = subprocess.run([*command, "create-pm", "pm"],env=utf8_env())
         if result.returncode:
             return result.returncode
     if args.host == "127.0.0.1" and not args.cert:
         print("브라우저에서 {} 에 접속하세요.".format(url), flush=True)
     print("Ctrl+C로 종료합니다.", flush=True)
     transport = ["--http"] if args.http else ["--cert", str(cert), "--key", str(key)]
-    os.execv(python, [*command, "serve", "--host", args.host, "--port", str(args.port), *transport])
+    return subprocess.call([*command, "serve", "--host", args.host, "--port", str(args.port), *transport],env=utf8_env())
 
 
 if __name__ == "__main__":

@@ -2,6 +2,8 @@
 
 Sync는 Publisher의 명시적 실행으로 등록된 Original Project의 공식 기록만 전송합니다. Core가 제공하는 읽기 전용 스냅샷을 사용합니다. Monitor나 Team 서버 패키지를 로컬에 설치할 필요가 없습니다.
 
+Windows에서는 앱 폴더의 `.\specthread.cmd connect` / `publish` 또는 `python -X utf8 specthread connect` / `publish`를 사용합니다. 진행 중 작업이나 불완전한 완료 기록은 제외하고 확인 가능한 완료 기록을 발행하며, 부분 발행에서 누락된 중앙 기록은 삭제하지 않습니다. 앱 전체 검사나 Gate를 다시 실행하지 않습니다.
+
 일반 사용은 SpecThread를 설치하거나 업데이트한 **앱 폴더**에서 `./specthread connect`와 `./specthread publish`로 진행합니다. [앱 연결 가이드](../team/README.md#기존-specthread-프로젝트-연결)를 참고하세요. 아래는 Publisher가 별도 토큰으로 Sync CLI를 직접 사용하는 방법입니다. 로컬 HTTP에는 `--local-http --team http://127.0.0.1:8443`을 사용합니다.
 
 ```sh

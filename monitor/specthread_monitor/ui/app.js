@@ -73,6 +73,8 @@ function sessionTopic(original, automatic = false) {
     if (customTopics.get(key)) return customTopics.get(key);
   }
   const context = session.context || {};
+  if(context.request?.objective)return context.request.objective;
+  if(context.outcome?.changes)return context.outcome.changes;
   if (context.features?.length) return context.features.join(" · ");
   const activity = context.activity || session.activity;
   if (activity?.gate) return `${activity.gate} 검증`;
@@ -114,9 +116,17 @@ function activityTitle(session) {
   const target = activity.gate || activity.path || titles[activity.kind];
   return `${target} · ${ended ? "종료 전 관측" : session.kind === "tool_started" && session.state === "working" ? "진행 관측" : "최근 관측"}`;
 }
+function durationLabel(seconds) {
+  if(!Number.isFinite(seconds))return '미수집';
+  const minutes=Math.floor(seconds/60);return minutes>=60 ? `${Math.floor(minutes/60)}시간 ${minutes%60}분` : `${minutes}분 ${Math.floor(seconds%60)}초`;
+}
+function usageLabel(session) { return session.usage ? `${session.usage.total.toLocaleString()} tokens${session.usage.cumulative && !session.usage.partial ? '' : ' · 관측분'}` : '미수집'; }
 function contextLines(session, detailed = false) {
   const context = session.context || {};
   return [
+    ...(context.request?.background ? [`배경 · ${context.request.background}`] : []),
+    ...(context.request?.requirements ? [`요건 · ${context.request.requirements}`] : []),
+    `경과 ${durationLabel(context.elapsed_seconds)} · 검증 ${durationLabel(context.verification_seconds)} · 토큰 ${usageLabel(session)}`,
     `폴더 · ${context.directory ?? session.directory ?? "미확인"}`,
     context.features?.length ? `최근 연결 · ${context.features.join(", ")}` : "연결 Feature 미확인",
     ...(detailed ? [`세션 ID · ${session.session}`, context.work ? `Work Item · ${context.work}` : "연결 Work Item 미확인"] : []),
@@ -212,6 +222,10 @@ function progressBar(title, value, total) {
 }
 
 function renderMetrics(metrics) {
+  const usageSessions=lastSnapshot?.activity?.sessions || [];
+  const recorded=usageSessions.filter(session=>session.usage);
+  const tokenCard=metricCard('세션 토큰 · 관측 범위','usage');
+  tokenCard.append(node('strong',recorded.length ? recorded.reduce((sum,session)=>sum+session.usage.total,0).toLocaleString() : '미수집'),node('small',`사용량 수집 ${recorded.length}/${usageSessions.length}개 세션 · 전체 프로젝트 누적과 다름`));
   const progress = metricCard("공식 태스크 진척률", "primary");
   progress.append(node("strong", (metrics.tasks_unavailable ? "확인분 " : "") + ratio(metrics.tasks_done, metrics.tasks_total)),
     progressBar("공식 태스크 진척률", metrics.tasks_done, metrics.tasks_total),
@@ -245,7 +259,7 @@ function renderMetrics(metrics) {
     progressBar("프로젝트 작업 완료율", metrics.work_completed, metrics.work_total),
     node("small", `${metrics.work_completed} / ${metrics.work_total} 완료 · 세션 종료와 무관한 저장 기록`));
   if (metrics.gate_unknown) gateCard.append(node("small", `현재 유효성 미확인 ${metrics.gate_unknown}개`));
-  byId("metrics").replaceChildren(progress, workCard, testCard, gateCard);
+  byId("metrics").replaceChildren(progress, workCard, tokenCard, gateCard, ...(available ? [testCard] : []));
 }
 
 const sessionStates = { working: "작업 관측", recent: "최근 활동", quiet: "최근 활동 없음",
@@ -389,6 +403,7 @@ async function loadArtifact(path) {
 
 function render(data) {
   lastSnapshot = data;
+  if(data.office_roles)syncRoles(data.office_roles);
   const scopeSelect=byId('workspace-scope');
   const choices=[['','원본 프로젝트'],...(data.workspaces || []).flatMap((row)=>[[row.id+'@workspace',`${row.title || row.id.slice(0,8)} · ${row.active_scope==='candidate' ? '최초 사본' : '현재 작업'} · ${row.state}`],...(row.candidate_available ? [[row.id+'@candidate',`${row.title || row.id.slice(0,8)} · ${row.active_scope==='candidate' ? '현재 작업' : '통합 후보'} · ${row.state}`]] : [])])];
   if(JSON.stringify(choices)!==scopeSelect.dataset.choices){
@@ -401,6 +416,22 @@ function render(data) {
   const { baseline, git, activity, installation } = data;
   // Allocate accents once; new sessions never recolor an existing session.
   activity.sessions.slice().sort((a, b) => `${a.agent}:${a.session}`.localeCompare(`${b.agent}:${b.session}`)).forEach(identity);
+  const focus=byId('work-focus');
+  if(focus){
+    const works=(baseline.items || []).filter(work=>!['completed','failed'].includes(work.status));
+    focus.replaceChildren(node('h2','지금 진행 중인 작업'));
+    for(const work of works.slice(0,4)) {
+      const entry=node('article',undefined,'focus-work');
+      const title=work.request_context?.objective || work.development_context?.changes || work.declared_features.map(id=>baseline.features.find(f=>f.id===id)?.name || '').filter(Boolean).join(' · ') || '요청 맥락 미기록';
+      entry.append(node('h3',title),line(`${label(work.status)} · ${work.developer?.name || '담당자 미기록'} · 경과 ${durationLabel(work.elapsed_seconds)}`));
+      if(work.request_context?.background)entry.append(line(work.request_context.background));
+      if(work.request_context?.requirements)entry.append(line(`요건 · ${work.request_context.requirements}`));
+      const done=(work.verification?.required_steps || []).filter(step=>['done','reused'].includes(work.verification?.steps?.[step])).length;
+      entry.append(line(`필수 절차 ${done}/${work.verification?.required_steps?.length || 0} · 현재 통과 Gate ${work.gates.filter(g=>g.required && g.current==='PASS').length}/${work.gates.filter(g=>g.required).length}`));
+      focus.append(entry);
+    }
+    if(!works.length)focus.append(line('진행 중인 Work Item이 없습니다. 완료 이력은 Work Item 메뉴에서 확인하세요.'));
+  }
   const features = baseline.features || [];
   const items = baseline.items || [];
   byId("project-name").textContent = data.root;
@@ -703,42 +734,27 @@ function createOffice() {
 
 const office = createOffice();
 office.pause();
-for (const role of ["reader", "ceo"]) {
-  const seat = byId(`${role}-seat`);
-  let enabled = false;
-  let queue = Promise.resolve();
-  function update(requested, clicked = false) {
-    queue = queue.then(async () => {
-      if (!clicked && !enabled) return;
-      try {
-        const response = await fetch(`/api/${role}`, {
-          method: "POST", headers: { "X-Monitor-Token": token }, body: JSON.stringify(requested),
-          signal: AbortSignal.timeout(3000),
-        });
-        const state = await response.json();
-        if (!response.ok) throw new Error(state.error);
-        enabled = state.enabled;
-        if (clicked) {
-          const name = role === "ceo" ? "CEO" : "Reader";
-          byId("reader-status").textContent = enabled ? `${name} 켜짐 · 에이전트 실행 승인` : `${name} 꺼짐`;
-        }
-      } catch (error) {
-        enabled = false;
-        byId("reader-status").textContent = error.message;
-      }
-      if (seat.getAttribute("aria-pressed") !== String(enabled)) {
-        seat.setAttribute("aria-pressed", String(enabled));
-        office.redraw();
-      }
-    });
+const roleState = {reader:false,ceo:false};
+function syncRoles(state) {
+  for(const role of ['reader','ceo']) {
+    roleState[role]=state?.[role]===true;
+    byId(`${role}-seat`).setAttribute('aria-pressed',String(roleState[role]));
   }
-  seat.addEventListener("click", async () => {
-    seat.disabled = true;
-    update(!enabled, true);
-    await queue;
-    seat.disabled = false;
+  const names=['reader','ceo'].filter(role=>roleState[role]).map(role=>role==='ceo'?'CEO':'Reader');
+  byId('reader-status').textContent=names.length ? `${names.join(' · ')} 켜짐 · 직접 끌 때까지 유지` : '자동 승인 꺼짐';
+  office.redraw();
+}
+for (const role of ['reader','ceo']) {
+  const seat=byId(`${role}-seat`);
+  seat.addEventListener('click',async()=>{
+    seat.disabled=true;
+    try {
+      const response=await fetch(`/api/${role}`,{method:'POST',headers:{'X-Monitor-Token':token},body:JSON.stringify(!roleState[role]),signal:AbortSignal.timeout(5000)});
+      const state=await response.json();if(!response.ok)throw new Error(state.error);
+      syncRoles({...roleState,[role]:state.enabled});
+    }catch(error){byId('reader-status').textContent=`설정 변경을 확인하지 못했습니다 · ${error.message}`;}
+    finally{seat.disabled=false;}
   });
-  setInterval(() => { if (enabled) update(true); }, 3000);
 }
 for (const [id, focus] of [["focus-mode", true], ["living-mode", false]]) {
   byId(id).addEventListener("click", () => {

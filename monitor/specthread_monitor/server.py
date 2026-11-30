@@ -110,6 +110,12 @@ def connect_sessions(baseline, sessions):
         scope = (work.get("actual_features") or work.get("declared_features") or []) if work else []
         session["context"] = {
             "work": link.get("work"), "directory": session.get("directory"),
+            "request":work.get("request_context",{}) if work else {},
+            "outcome":work.get("development_context",{}) if work else {},
+            "status":work.get("status") if work else None,
+            "elapsed_seconds":work.get("elapsed_seconds") if work else None,
+            "verification_seconds":work.get("verification_seconds") if work else None,
+            "developer":work.get("developer") if work else None,
             "features": [features[id]["name"] if id in features else id for id in scope],
             "feature_ids": scope,
             "spec_paths": [features[id]["spec_path"] for id in scope if id in features and "spec_path" in features[id]],
@@ -185,7 +191,8 @@ class MonitorServer(HTTPServer):
             self.cached = {**data, "workspaces": self.workspace_list(), "activity": activity,
                            "metrics": dashboard(data["baseline"], test_report(self.root))}
             self.cached_at = time.monotonic()
-        return self.cached
+        from sdd_core.office import active_role
+        return {**self.cached,"office_roles":{role:active_role(self.root,role) for role in ("reader","ceo")}}
 
 
 class Handler(BaseHTTPRequestHandler):

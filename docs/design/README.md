@@ -1,6 +1,6 @@
-# SpecThread 설계 2.0
+# SpecThread 설계 2.1
 
-설계 2.0 · Core 0.6.0. 주제별 원본과 구현 대조 절차를 사용한다. 설계 버전과 Core 배포 버전은 독립적이다. [설계 릴리즈 노트](../../CHANGELOG.md)
+설계 2.1 · Core 0.7.0. 주제별 원본과 구현 대조 절차를 사용한다. 설계 버전과 Core 배포 버전은 독립적이다. [설계 릴리즈 노트](../../CHANGELOG.md)
 
 ## 주제별 원본 명세
 
@@ -11,7 +11,7 @@
 | 구성 | [전체 아키텍처](architecture.md) | 제품 Git·대상 Git의 구성과 Core·Skill·에이전트·사용자의 책임. 상세 실행 규칙은 아래 문서 참조 |
 | 공식 도구 연동 | [Spec Kit 연동](spec-kit-integration.md) | 고정한 공식 버전의 기능 대조, 활성 Feature 선택, 재사용·쓰기 전제 |
 | 설치·업데이트 | [통합 설치](installation.md) | 로컬 배포본 install/update, 공식 연동·전용 환경·프로젝트 실행 파일·설치 Gate |
-| 런타임 연결 | [07 에이전트 설치·호출](07-agent-runtime.md) | Codex·Claude Code의 설치 경로, Skill 이름과 호출 표기 |
+| 런타임 연결·직접 입력 | [07 에이전트 설치·호출](07-agent-runtime.md) | Codex·Claude Code 설치·Fileless 입력·선택 조회·통합 개발 명령 |
 | 데이터 | [01 산출물·Baseline](01-artifact-model.md) | 파일별 역할, UUID·범위·Source Map, 스키마와 YAML 예시. 등록·폐기 절차는 별도 문서 |
 | 정보 권위 | [02 기준 정보·충돌](02-source-of-truth.md) | 승인된 의도·현재 구현·검증 증거의 권위와 차이 해석 |
 | 초기 분석 | [03 초기 분석·Discovery](03-analysis-standard.md) | Greenfield·Brownfield, 잠정 Feature와 확정, Discovery Gate, partial 개발 진입, 초기화 재개·분석 CLI |

@@ -22,11 +22,11 @@ class ReaderTest(unittest.TestCase):
                     self.assertIsNone(reader_response(root, {**raw, "tool_input": {"command": command}}))
                 self.assertIsNone(reader_response(root, {**raw, "cwd": str(root.parent)}))
                 with patch("specthread_monitor.reader.time.time", return_value=0):
-                    self.assertIsNone(reader_response(root, raw))
+                    self.assertEqual(reader_response(root, raw)["hookSpecificOutput"]["decision"]["behavior"], "allow")
                 set_reader(root, False)
                 self.assertIsNone(reader_response(root, raw))
 
-    def test_ceo_grants_project_hook_requests_and_expires(self):
+    def test_ceo_grants_project_hook_requests_until_explicit_off(self):
         from specthread_monitor.reader import set_office_role
 
         with TemporaryDirectory() as temporary:

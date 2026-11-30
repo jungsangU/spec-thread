@@ -1,6 +1,6 @@
 # 공식 Spec Kit 연동 계약
 
-설계 2.0 · 재현 기준 GitHub Spec Kit **v1.4.0** (`0019fa1`). 이 문서는 공식 기능·전제와 SpecThread 연결 방식의 원본이다. 현재 최신 버전 일반론이 아니라 고정한 태그의 문헌 대조다. [릴리스](https://github.com/github/spec-kit/releases/tag/v1.4.0)
+설계 2.1 · 재현 기준 GitHub Spec Kit **v1.4.0** (`0019fa1`). 이 문서는 공식 기능·전제와 SpecThread 연결 방식의 원본이다. 현재 최신 버전 일반론이 아니라 고정한 태그의 문헌 대조다. [릴리스](https://github.com/github/spec-kit/releases/tag/v1.4.0)
 
 | 영역 | 공식 기능 및 전제 | Harness 설계에 적용 |
 | --- | --- | --- |
@@ -43,3 +43,7 @@
 ## Git 없는 독립 작업 사본
 
 공식 v1.4.0 스크립트를 수정하지 않고 gitless 경로를 사용한다. SPECIFY_INIT_DIR·SPECIFY_FEATURE_DIRECTORY·SPECIFY_FEATURE_NO_PERSIST와 Git 상위 탐색 차단을 명시한다. 실제 create/setup/prerequisite 실행 증거와 네이티브 전체 실행 검증을 구분한다. [Adapter·경로·진입 계약](parallel-development.md).
+
+## 변경 기반 공식 출력
+
+spec은 요구/수용 조건, plan은 기술 설계, tasks는 실제 작업 변화에 따라 관련 부분만 갱신한다. research/data-model/contracts/quickstart/checklists/constitution도 실질 변경 또는 선택한 공식 Skill의 실제 필수 계약이 있을 때 갱신한다. 현재 유효 지식을 과거 내역으로 계속 덧붙이지 않는다. 모든 프로파일에 같은 원칙을 적용하며 유효 산출물이 충분하면 불필요한 호출을 하지 않는다. 선택한 공식 Skill의 원형/필수 연쇄 출력/승인·순서는 그대로 수행한다. 공식 내부 수정·포크·대체 구현은 이번 범위에 없다.

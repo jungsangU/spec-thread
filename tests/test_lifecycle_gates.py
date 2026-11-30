@@ -187,7 +187,9 @@ class LifecycleGateTest(unittest.TestCase):
     def test_new_work_item_cannot_enter_without_gate_set(self):
         identifier = self.start()
         self.assertEqual(self.cli("transition", identifier, "in_progress")[0], 1)
-        self.assertEqual(self.cli("team-snapshot")[0], 1)
+        result = self.cli("team-snapshot")
+        self.assertEqual(result[0], 0, result[2])
+        self.assertFalse(any(row["kind"] == "work_item" for row in json.loads(result[1])["records"]))
 
     def test_required_gate_pass_and_completed_history(self):
         self.assertEqual(self.cli("developer-profile", A, "Developer")[0], 0)

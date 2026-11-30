@@ -1,6 +1,6 @@
 # Feature 등록·재편·폐기
 
-설계 2.0. Feature의 불변 식별, 병합·분할, 폐기 및 아카이브 처리의 원본이다. 레코드 구조는 [산출물과 데이터 모델](01-artifact-model.md), 확정 전 분석은 [Discovery](03-analysis-standard.md)를 따른다.
+설계 2.1. Feature의 불변 식별, 병합·분할, 폐기 및 아카이브 처리의 원본이다. 레코드 구조는 [산출물과 데이터 모델](01-artifact-model.md), 확정 전 분석은 [Discovery](03-analysis-standard.md)를 따른다.
 
 ## 활성·폐기와 아카이브
 
@@ -16,9 +16,9 @@
 
 ## 등록과 폐기 명령
 
-`feature-register PLAN.json`은 READY인 신규 후보를 새 UUIDv7으로 등록한다. 계획에는 `feature`(name/spec_path/dependencies), 공식 spec·plan, `discovery`(mode/candidate/checks), 실제 `paths`와 `evidence`가 필요하다. 등록 뒤 `analysis-record`로 해당 Feature의 분석·의존성 근거를 확정해야 개발할 수 있다.
+`feature-register --stdin`은 READY인 신규 후보를 새 UUIDv7으로 등록한다. 계획에는 `feature`(name/spec_path/dependencies), 공식 spec·plan, `discovery`(mode/candidate/checks), 실제 `paths`와 `evidence`가 필요하다. 등록 뒤 `analysis-record`로 해당 Feature의 분석·의존성 근거를 확정해야 개발할 수 있다.
 
-`feature-retire UUID PLAN.json`은 reason, evidence(로컬 결정 근거 파일), successors(UUID 배열), dependency_updates(활성 소비자 UUID별 새 dependencies 배열)를 받는다. 미종료 Work Item이 있거나 활성 소비자 의존 재평가가 빠졌으면 차단한다. 미리보기의 approval_hash를 검토하고 사용자 승인 후 `--confirm HASH`로 적용한다. 입력이 바뀌면 다시 승인받는다. 기본 아카이브 위치는 `docs/sdd/archive/<UUID>`다. 이동한 Markdown의 상대 링크와 해당 자료를 참조하는 링크·활성 Source Map을 갱신하고, 공식 활성 선택자가 폐기 기능을 가리키면 해제한다. 역사적 Work Item과 폐기 Source Map은 그대로 보존한다.
+`feature-retire UUID --stdin`은 reason, evidence(로컬 결정 근거 파일), successors(UUID 배열), dependency_updates(활성 소비자 UUID별 새 dependencies 배열)를 받는다. 미종료 Work Item이 있거나 활성 소비자 의존 재평가가 빠졌으면 차단한다. 미리보기의 approval_hash를 검토하고 사용자 승인 후 `--confirm HASH`로 적용한다. 입력이 바뀌면 다시 승인받는다. 기본 아카이브 위치는 `docs/sdd/archive/<UUID>`다. 이동한 Markdown의 상대 링크와 해당 자료를 참조하는 링크·활성 Source Map을 갱신하고, 공식 활성 선택자가 폐기 기능을 가리키면 해제한다. 역사적 Work Item과 폐기 Source Map은 그대로 보존한다.
 
 ## Core 0.5.0 미리보기·적용 결과 계약
 

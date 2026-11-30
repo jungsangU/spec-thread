@@ -38,6 +38,9 @@ def connect(team, ca, project_id, label):
 
 
 def main(argv=None, *, root=None):
+    os.environ.update(PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
+    for stream in (sys.stdin,sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8',errors='replace')
     parser = argparse.ArgumentParser(prog="specthread")
     commands = parser.add_subparsers(dest="action", required=True)
     setup = commands.add_parser("connect")
@@ -51,8 +54,8 @@ def main(argv=None, *, root=None):
         runner = root / ".specify/sdd-core"
 
         def core(*values):
-            return subprocess.run([sys.executable, str(runner), "--root", str(root), *values],
-                                  check=True, capture_output=True, text=True).stdout.strip()
+            return subprocess.run([sys.executable, "-X", "utf8", str(runner), "--root", str(root), *values],
+                                  check=True, capture_output=True, text=True, encoding="utf-8", env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8"}).stdout.strip()
 
         if args.action in {"profile", "connect"}:
             profile = json.loads(core("developer-profile-status"))
@@ -83,16 +86,16 @@ def main(argv=None, *, root=None):
         config_file = storage / f"{project_id}.json"
         if args.action == "connect":
             if config_file.exists():
-                raise ValueError("이미 연결되어 있습니다. ./specthread publish 로 발행하세요.")
+                raise ValueError("이미 연결되어 있습니다. python specthread publish 로 발행하세요.")
             storage.mkdir(parents=True, exist_ok=True, mode=0o700)
             team = args.team.rstrip("/")
             ca = str(args.ca.resolve(strict=True)) if args.ca else None
             token = connect(team, ca, project_id, root.name)
             _save_pending(config_file, {"team": team, "ca": ca, "token": token})
-            print("Team 연결 완료. ./specthread publish 로 발행하세요.")
+            print("Team 연결 완료. python specthread publish 로 발행하세요.")
             return 0
         if not config_file.is_file():
-            raise ValueError("먼저 ./specthread connect 로 Team에 연결하세요.")
+            raise ValueError("먼저 python specthread connect 로 Team에 연결하세요.")
         config = json.loads(config_file.read_bytes())
         options = ["--project", str(root), "--project-id", project_id, "--team", config["team"],
                    "--pending", str(storage / f"{project_id}.pending.json")]

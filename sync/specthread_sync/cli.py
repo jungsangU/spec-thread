@@ -35,13 +35,16 @@ def _json(value):
 def build_package(snapshot, server, message):
     known = {(record["kind"], record["id"]): record["hash"] for record in server["records"]}
     changes = []
+    only_new={(r['kind'],r['id']) for r in snapshot.get('only_if_new',[])}
     for record in snapshot["records"]:
         key = (record["kind"], record["id"])
+        if key in known and (key in only_new or record['kind']=='work_item'):
+            known.pop(key);continue
         content_hash = sha256(_json(record["content"])).hexdigest()
         if known.pop(key, None) != content_hash:
             changes.append(dict(record, hash=content_hash))
     for kind, identifier in sorted(known):
-        if kind != "work_item":
+        if kind != "work_item" and not snapshot.get("partial",False):
             changes.append({"kind": kind, "id": identifier, "content": None, "hash": None})
     return {"schema": 1, "id": str(uuid4()), "head": server["head"], "revision": server["revision"],
             "message": message, "changes": changes}
@@ -89,6 +92,9 @@ def _save_pending(path, payload):
 
 
 def main(argv=None, *, token=None):
+    os.environ.update(PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
+    for stream in (sys.stdin,sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8',errors='replace')
     parser = argparse.ArgumentParser(prog="specthread-sync")
     parser.add_argument("--project", type=Path, default=Path.cwd())
     parser.add_argument("--team", required=True, help="Configured HTTPS Team URL")
@@ -121,8 +127,8 @@ def main(argv=None, *, token=None):
             package = saved["package"]
         else:
             runner = root / ".specify" / "sdd-core"
-            result = subprocess.run([sys.executable, str(runner), "--root", str(root), "team-snapshot"],
-                                    check=True, capture_output=True, text=True)
+            result = subprocess.run([sys.executable, "-X", "utf8", str(runner), "--root", str(root), "team-snapshot"],
+                                    check=True, capture_output=True, text=True, encoding="utf-8", env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8"})
             snapshot = json.loads(result.stdout)
             if snapshot["project_id"] != str(args.project_id):
                 raise ValueError("Local project UUID does not match Team project")
@@ -139,8 +145,9 @@ def main(argv=None, *, token=None):
         return 0
     except HTTPError as error:
         print(f"Team request failed (HTTP {error.code})", file=sys.stderr)
-    except subprocess.CalledProcessError:
-        print("Core could not read a publishable project snapshot", file=sys.stderr)
+    except subprocess.CalledProcessError as error:
+        detail=(error.stderr or "").strip()[:2000]
+        print("Core 발행 자료를 읽지 못했습니다" + (": " + detail if detail else ""), file=sys.stderr)
     except (ValueError, OSError, URLError) as error:
         print(f"Publication failed: {error}", file=sys.stderr)
     return 1

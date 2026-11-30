@@ -22,6 +22,7 @@ def empty_registry():
 
 def validate_registry(root, document):
     from .gates import STAGES
+    from .evidence import validate_test_contract
     if type(document.get('schema_version')) is not int or document['schema_version'] != 1:
         raise ValueError('verification.yaml 미지원 schema_version')
     if document.get('status') not in ('unconfigured', 'configured'):
@@ -38,6 +39,7 @@ def validate_registry(root, document):
         seen = set()
         for gate in sequence(mapping(section, '검증 범위').get('gates'), 'gates'):
             mapping(gate, '검증 정의')
+            validate_test_contract(root,gate)
             identifier = nonempty(gate.get('id'), 'Gate ID')
             if identifier in seen:
                 raise ValueError('같은 범위에 중복 Gate ID가 있습니다')
@@ -297,6 +299,7 @@ def record_step(root, identifier, name, plan):
         source = mapping(plan.get('source'), '공식 결과 원본 참조')
         if source.get('step') != name or type(source.get('index')) is not int or source['index'] < 0:
             raise ValueError('서로 다른 목적의 공식 절차를 대체할 수 없습니다')
+        if source.get('work_item')!=identifier:raise ValueError('다른 Work Item의 공식 PASS는 재사용할 수 없습니다')
         _, original = work_item(root, source.get('work_item'))
         prior = original.get('verification', {}).get('steps', {}).get(name, [])
         if source['index'] >= len(prior):

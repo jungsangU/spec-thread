@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from .baseline import mapping, nonempty, sequence, validate
 from .checks import CheckFailure, run_checks, check_commands
-from .evidence import content_hash, current_result, input_files, planned_inputs, verify_evidence
+from .evidence import content_hash, current_result, input_files, planned_inputs, verify_evidence, tracked_paths, environment_fingerprint, validate_test_contract
 from .records import read_document, write_document
 
 STAGES = ("develop", "verify", "complete")
@@ -43,7 +43,8 @@ def definitions(root, plan, scope, *, allow_missing_evidence=False):
         stages = sequence(gate.get("required_for"), "required_for")
         if not stages or set(stages) - set(STAGES):
             raise ValueError("required_for는 develop/verify/complete입니다")
-        planned_inputs(root, gate.get("paths"))
+        validate_test_contract(root,gate)
+        planned_inputs(root, tracked_paths(gate))
         nonempty(gate.get("evidence_requirement"), "증거 요구사항")
         if gate.get("kind") == "command":
             check_commands([gate.get("command")])
@@ -81,7 +82,7 @@ def prepare_gate_plan(root, identifier, plan, *, compose_policy=False):
     reason = nonempty(plan.get("reason"), "Gate 집합 결정/변경 근거")
     inputs = {}
     for gate in gates:
-        inputs.update(planned_inputs(root, gate["paths"]))
+        inputs.update(planned_inputs(root, tracked_paths(gate)))
     basis = verify_evidence(root, plan.get("basis"))
     preview = {
         "work_item": identifier, "previous": content_hash(item.get("gate_revisions", [])),
@@ -187,7 +188,7 @@ def execute_gate(root, identifier, gate_id, review=None, *, force=False):
         return {**history[-1], 'action': 'reuse', 'reused_from': {'work_item': identifier, 'gate': gate_id, 'run_index': len(history) - 1}}
     # Equal explicit purpose + execution scope/input/evidence can share one actual result.
     def objective(value):
-        return {key: value.get(key) for key in ('kind', 'command', 'method', 'targets', 'paths', 'evidence', 'evidence_requirement', 'official_step')} | {'purpose': value.get('purpose', value['id'])}
+        return {key: value.get(key) for key in ('kind', 'command', 'method', 'targets', 'paths', 'evidence', 'evidence_requirement', 'official_step','test_level','test_reason','dependency_paths','environment_paths','environment_variables')} | {'purpose': value.get('purpose', value['id'])}
     if not force and review is None:
         for other in revision['gates']:
             runs = item.get('gate_results', {}).get(other['id'], [])
@@ -199,11 +200,11 @@ def execute_gate(root, identifier, gate_id, review=None, *, force=False):
                 return {**result, 'action': 'reuse'}
     history_hash = content_hash(item)
     management_hash = content_hash({k:v for k,v in document.items() if k != "work_items"})
-    before = input_files(root, gate["paths"])
+    before = input_files(root, tracked_paths(gate))
     from .evidence import input_modes
-    before_modes=input_modes(root,gate["paths"])
+    before_modes=input_modes(root,tracked_paths(gate))
     bound = {**gate, "revision": revision["hash"]}
-    result = {"status": "UNKNOWN", "definition_hash": content_hash(bound), "inputs": before,"input_modes":before_modes}
+    result = {"status": "UNKNOWN", "definition_hash": content_hash(bound), "inputs": before,"input_modes":before_modes,"environment_fingerprint":environment_fingerprint(root,gate)}
     from .workspaces import execution_context
     context=execution_context(root)
     if context is not None:result["execution_context"]=context
@@ -224,7 +225,7 @@ def execute_gate(root, identifier, gate_id, review=None, *, force=False):
         result["evidence"] = verify_evidence(root, gate["evidence"])
         if gate["kind"] == "command":
             result["status"] = "PASS"
-        if input_files(root, gate["paths"]) != before:
+        if input_files(root, tracked_paths(gate)) != before:
             result["status"] = "STALE"
     except (OSError, ValueError) as error:
         result["status"] = "FAIL"
@@ -239,7 +240,7 @@ def execute_gate(root, identifier, gate_id, review=None, *, force=False):
             write_file(root, expected, json_bytes(result.get('execution', {'error': result.get('error')})))
             try:
                 result['evidence'] = verify_evidence(root, gate['evidence'])
-                if input_files(root, gate['paths']) != before:
+                if input_files(root, tracked_paths(gate)) != before:
                     result['status'] = 'STALE'
                 elif result.get('execution', {}).get('exit_code') == 0:
                     result['status'] = 'PASS'
@@ -259,7 +260,7 @@ def execute_gate(root, identifier, gate_id, review=None, *, force=False):
         if current_revision['hash'] != revision['hash']:
             raise ValueError('검증 정책이 변경됐습니다')
         try:
-            changed=input_files(root,gate['paths'])!=before or input_modes(root,gate['paths'])!=before_modes or execution_context(root)!=context
+            changed=input_files(root,tracked_paths(gate))!=before or input_modes(root,tracked_paths(gate))!=before_modes or execution_context(root)!=context or environment_fingerprint(root,gate)!=result['environment_fingerprint']
         except (OSError,ValueError):changed=True
         if changed:result['status']='STALE'
         if result['status'] == 'PASS' and verify_evidence(root, gate['evidence']) != result.get('evidence'):

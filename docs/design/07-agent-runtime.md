@@ -32,7 +32,7 @@
 
 ## 공통 CLI 호출·종료 코드
 
-Core 명령은 `sdd-core [--root PROJECT] COMMAND ...`로 호출한다. --root 기본값은 현재 폴더이며 서브명령 앞에 둔다. JSON 계획 파일은 UTF-8 JSON 객체다. 네이티브 `sdd-sync`는 Skill이며 Core `reconcile`에 승인 계획을 연결한다. 같은 이름의 Core sync 서브명령은 없다. `version-sync`는 별도의 Core 서브명령이다.
+Core 명령은 `sdd-core [--root PROJECT] COMMAND ...`로 호출한다. --root 기본값은 현재 폴더이며 서브명령 앞에 둔다. 복합 입력의 기본은 --stdin의 UTF-8 JSON 객체이며 계획 파일 위치는 기존 호환 경로다. 네이티브 `sdd-sync`는 Skill이며 Core `reconcile`에 승인 계획을 연결한다. 같은 이름의 Core sync 서브명령은 없다. `version-sync`는 별도의 Core 서브명령이다.
 
 | 종료 | 현재 CLI 의미 |
 | --- | --- |
@@ -55,3 +55,54 @@ Core 0.5.1의 공통 sdd-develop 본문은 양쪽 네이티브 설치에 동일�
 ## Direct·Isolated 공통 Adapter
 
 Core 0.6.0은 네 Skill(sdd-init/develop/sync/mode)을 같은 공통 원문·대화 지침에서 배포한다. `$sdd-mode` 또는 `/sdd-mode`는 모드 조회·명시적 변경이다. 실제 같은 세션에서 절대 편집 경로·명령 cwd·권한·원본 변경 차단·자연 Hook 연결을 확인한 경우만 Isolated에 진입한다. Claude와 Codex 각각의 도구 차이 및 미확인 차단은 [병렬 개발](parallel-development.md)을 따른다. 공개 Skill 수 증가 외 공식 Spec Kit 명령은 변경하지 않는다.
+
+## Core 0.7.0 직접 입력·선택 조회 계약
+
+설계 결정85~100의 실행 인터페이스다. Core는 결정론적 조회·정책·상태·증거를 처리하고 Agent는 요청/영향/위험/설계·검증 충분성을 판단한다. 의미 판단·필수 승인·공식 Skill 계약을 통합 명령이 대신하지 않는다.
+
+### 입력 공통화
+
+식별자·상태·옵션은 argv, Agent의 복합 의미 객체는 `--stdin`이 기본이다. 기존 계획 파일 위치 인자는 필요한 호환성으로 유지하며 `-`도 명시적 stdin 입력이다. 둘은 동일 read_plan/스키마/비즈니스 함수를 사용한다. JSON 객체만 허용하고 중복 키·비유한 숫자·빈/불완전/잘못된 JSON·1MiB 초과·입력 방식 혼용을 거부한다. 모든 입력 운반 구문은 Core 자동 복구/상태 변경 전에 검증한다. 의미별 필수 필드와 정책은 기존 검증을 유지한다.
+
+stdin은 터미널 직접 대기를 거부하고 입력 및 EOF를5초 내 받지 못하면 종료한다. 지원하는 호스트의 stdin 전달 기능을 우선 사용한다. Bash/Git Bash는 인용한 here-document, PowerShell은 here-string/pipeline을 사용한다. 구형 PowerShell 콘솔 인코딩에서는 JSON Unicode를 ASCII escape로 전달할 수 있다. 사용자 전역 셸·프로필·권한 설정을 변경하지 않는다. 실제 Windows·Claude 검증은 백로그와 구분한다.
+
+```sh
+python3 .specify/sdd-core develop-enter FEATURE_UUID --agent codex --stdin <<'JSON'
+{"objective":"기존 함수를 호출하는 버튼 추가","constraints":"API와 데이터 모델 유지"}
+JSON
+```
+
+공식 Spec Kit 산출물·실제 Evidence·Snapshot·복구 Journal·Publication은 파일로 유지한다. CLI 입력만을 위한 REQUEST/PROFILE/GATES/STEP/COMPLETE JSON은 만들지 않는다. 기존 파일은 참조 확인·사용자 승인 없이 일괄 삭제하지 않는다.
+
+### 명령·입력·출력
+
+| 명령 | 최소 입력 | 처리와 기본 응답 |
+| --- | --- | --- |
+| session [--agent codex/claude] | 현재 프로젝트 | 버전/모드·담당자·공통 원본의 제한된 발췌/지문·Feature 경로 인덱스. 전체 Work 이력 제외 |
+| query --feature UUID | 대상 식별자 | 해당 Feature·Source Map 레코드/해시·관련 검증 정의·공식 파일 위치. --history는 명시적으로 관련 이력만 추가 |
+| query --work UUID | 필요한 이력 ID | 명시한 Work 하나. 기본 최신N개 전체 조회 없음 |
+| query --document PATH [--section HEADING] | 공식 Markdown 상대 경로 | 요청한 현재 문서/절과 지문. 경로 탈출·코드 블록의 가짜 제목 제외 |
+| develop-enter UUID ... --agent AGENT --stdin | 요청 맥락만, --related는 실패 이력 참조 | 버전/모드·preflight·담당자 확인·pending 생성·현재 대상 위치를 한 번 반환. 상태·Work ID·다음 행동 중심 |
+| develop-enter --discovery --agent AGENT --stdin | 잠정 신규 Feature 요청 | 기존 사본 Discovery 진입. 영구 Feature UUID를 추정하지 않음 |
+| develop-prepare ID --stdin | profile 의미 판단, 선택 gates/procedures/transition | 기존 최소 프로파일·단조 상향·공통/Feature Gate 합성·실제 절차 기록·개발 진입. 단일 Work 저장 |
+| develop-finish ID --stdin | findings, 실제 완료 procedures, 변경 development_context | 현재 필수 절차/범위·증거 확인, 유효 PASS 재사용·필요 command만 실행·기존 완료 검증. Core가 scope/증거를 계산 |
+| developer-profile --name NAME | 실제 사용자가 답한 이름 | Core UUID 생성·기존 프로필 등록. 기존 UUID/NAME 방식도 호환 |
+| source-map --stdin | changes 레코드 델타 | feature_id/expected(기존 레코드 해시 또는 null)/sources. 소스 목록 null은 명시적 삭제. 전체 base/updated 방식 호환 |
+
+세션 최초 공통 사실이 없을 때만 session을 실행하고, 같은 세션 후속 Work는 현재 유효한 지식을 재사용한다. 기존 SessionStart Hook은 Monitor/권한 스키마를 유지하며 새로운 자동 전체 분석을 넣지 않는다. 자동 진입 맥락 제공을 확인하지 못한 환경은 최초 SpecThread 호출로 초기화한다. 별도 요약·세션 캐시 DB·새 Knowledge 인덱스는 없다. 원본이 길어 발췌가 잘리면 truncated를 보고 필요한 공통 제약을 추가 query한다.
+
+### 개발 준비의 원자적 저장과 승인
+
+prepare의 profile에는 기존 reason/basis/findings/risks와 필요한 conditions/considerations/additional_steps만 보낸다. Core가 기록된 범위/정책을 읽고 같은 reason/basis로 Gate를 합성한다. gates를 생략하면 기존 정의만 합성한다. procedures는 실제 수행·재사용한 공식 단계별 기존 기록 객체다. 공식 수행을 추정해 채우지 않는다. transition 기본 true는 기존 develop Gate를 만족할 때만 in_progress로 옮긴다. 미충족 Gate가 있으면 pending/현재 상태와 blockers를 반환한다.
+
+메타데이터 잠금 아래 현재 Work를 메모리에서 가상 적용하고 전체 입력을 검증한 뒤 work-items.yaml을 한 번 원자적으로 저장한다. 입력 오류·미승인·뒤쪽 절차 오류는 일부 프로파일/상태를 남기지 않는다. 메모리는 해당 호출의 짧은 트랜잭션이며 영구 캐시/DB가 아니다. 프로젝트 테스트는 잠금 아래 실행하지 않는다.
+
+기본 호출은 읽기 전용 preview다. 명확한 자동 범위는 --apply, Strict/중요 불확실성·기존 필수 정의 변경은 실제 preview 동의 후 --confirm이다. 정확한 원본 Work·계획·정책·Feature 상태·실제 근거/입력의 해시를 묶는다. CEO 위임은 기존 활성 상태에서 --ceo-confirm으로만 허용한다. 일반 apply와 혼용하거나 의미 판단 동의를 발명하지 않는다. 적용 응답은 다시 전달할 불필요한 전체 preview를 제외한다.
+
+### 완료·실패·모드
+
+finish는 Core에 저장된 현재 Gate 증거와 선언 범위를 사용한다. actual_features/evidence를 명시하면 기존 범위·증거 검증도 적용한다. 관리되지 않은 외부 테스트의 PASS 선언을 가져와 command Gate를 대체하지 않는다. 구현 중 실제 검사는 gate-run으로 기록하거나 finish의 기존 실행기를 사용한다. 같은 Work에서 유효한 결과는 다시 실행하지 않는다. Review는 실제 검토 입력이 필요해 BLOCKED를 반환하고, FAIL/STALE/NOT_RUN/증거 부족을 완료로 바꾸지 않는다. 수리 가능한 실패는 in_progress에서 수정·필요 재검증, 의도적 중단은 suspended, failed는 새 UUID 재시도다.
+
+Isolated는 develop-enter가 반환한 사본에서 동일 세션의 도구·권한·자연 Hook 검증 후 prepare/개발을 한다. 사본 finish/complete로 조기 completed를 만들지 않고 원본 workspace integrate --stdin의 기존 FIFO·최신 영향 검토·Gate·Journal 경계를 사용한다. Core 내부 complete_work에는 객체를 직접 전달해 integration-completion.json을 생성하지 않는다. 기존 Snapshot/저널/복구/증거 보존은 유지한다. Work ID를 최근 상태로 추정하거나 사본에서 새 Work를 중첩 생성하지 않는다. 재호출은 기존 상태 전이/CAS로 검증하며 실패한 명령의 승인 해시를 임의 재사용하지 않는다.
+
+조회·실행 실패의 기본 오류 코드는 기존1/2를 유지한다. 통합 finish BLOCKED와 담당자 미등록은2, prepare preview/미충족 진입 blockers는0일 수 있으므로 JSON 상태를 반드시 읽는다. Core/Skill 업데이트는 기존 버전 일치·누적 변환 정책을 따른다. 사용자 Git·Team Publication은 자동 후속 단계가 아니다.

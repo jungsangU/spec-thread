@@ -37,7 +37,7 @@ def main():
         launcher.write_bytes(generate(Path(sys.executable)))
         launcher.chmod(0o755)
         assert fixture.cli("developer-profile-status")[1].strip() == "null"
-        subprocess.run([str(launcher), "profile", "--name", "한별"], check=True, capture_output=True)
+        subprocess.run([sys.executable, str(launcher), "profile", "--name", "한별"], check=True, capture_output=True)
         developer = json.loads(fixture.cli("developer-profile-status")[1])["id"]
         request_context = fixture.plan("request.json", {"objective": "발행 검증 parser", "requirements": "FR-001: 요청 당시 요구사항"})
         work = fixture.start("--context", request_context)
@@ -53,12 +53,12 @@ def main():
         assert fixture.cli("complete", work, completion)[0] == 0
         status, output, error = fixture.cli("project-id")
         assert status == 0, error
-        exercise_server(fixture.root, output.strip(), work, developer)
+        exercise_server(fixture.root, output.strip(), work, developer, fixture)
     finally:
         fixture.doCleanups()
 
 
-def exercise_server(project_root, project, work, developer):
+def exercise_server(project_root, project, work, developer, fixture):
     local_http = os.environ.get("SPECTHREAD_TEAM_TEST_HTTP") == "1"
     with TemporaryDirectory() as directory:
         root = Path(directory)
@@ -99,11 +99,11 @@ def exercise_server(project_root, project, work, developer):
                     child_env = {**os.environ, "SPEC_THREAD_CACHE": str(root / "client-cache")}
                     if local_http:
                         launcher = project_root / "specthread"
-                        connected = subprocess.run([str(launcher), "connect", "--team", url], input="\ntemporary-test-password\n",
+                        connected = subprocess.run([sys.executable, str(launcher), "connect", "--team", url], input="\ntemporary-test-password\n",
                                                    capture_output=True, text=True, timeout=20, env=child_env, cwd=project_root)
                         assert connected.returncode == 0, connected.stderr
                         assert client.post(target + "/connect-local", json={"label": "fixture"}).status_code == 409
-                        command = [str(launcher), "publish"]
+                        command = [sys.executable, str(launcher), "publish"]
                     else:
                         client.put(target).raise_for_status()
                         result = client.put(target + f"/publisher/{pm}").raise_for_status().json()
@@ -133,6 +133,20 @@ def exercise_server(project_root, project, work, developer):
                     assert client.get(target + "/records", params={"query": "중앙 저장소"}).raise_for_status().json()[0]["kind"] == "decision"
                     unchanged = subprocess.run(command, check=True, text=True, capture_output=True, env=child_env, cwd=project_root)
                     assert unchanged.stdout.strip() == "No changes to publish"
+                    # A pending, unconfigured Work must not block completed publication,
+                    # overwrite its Feature requirements, or delete decisions/special logic.
+                    core = [sys.executable, "-X", "utf8", str(project_root / ".specify/sdd-core"), "--root", str(project_root)]
+                    opened = subprocess.run([*core, "start", A], check=True, capture_output=True, text=True, encoding="utf-8", env=child_env)
+                    pending_work = opened.stdout.strip()
+                    partial = subprocess.run(command, check=True, capture_output=True, text=True, encoding="utf-8", env=child_env, cwd=project_root)
+                    assert partial.stdout.strip() == "No changes to publish", partial.stdout
+                    assert client.get(target + "/records", params={"query": "재시도 규칙"}).raise_for_status().json()[0]["kind"] == "special_logic"
+                    assert client.get(target + "/records", params={"query": "중앙 저장소"}).raise_for_status().json()[0]["kind"] == "decision"
+                    from verification_fixture import prepare
+                    prepare(project_root, pending_work)
+                    fixture.define(pending_work, [fixture.command_gate()])
+                    subprocess.run([*core, "transition", pending_work, "in_progress"], check=True, capture_output=True, env=child_env)
+                    subprocess.run([*core, "transition", pending_work, "failed"], check=True, capture_output=True, text=True, encoding="utf-8", env=child_env)
                     copy_database(database, root / "backup.sqlite")
                     copy_database(root / "backup.sqlite", root / "recovered.sqlite")
                     recovered = create_storage(root / "recovered.sqlite")

@@ -1,6 +1,6 @@
 # 병렬 개발과 Core 동시성
 
-설계 2.0 · ST-44~ST-64 · Core 0.6.0. 본 문서는 Decision 18~38의 원본이다. [Work Item](04-artifact-lifecycle.md)·[Gate](06-verification.md)·[Git](08-git-integration.md)의 기존 정책을 유지하며, 이전의 Core 잠금·FIFO·작업 사본·반영 복구 제외 정책을 이 범위에서 대체한다. 구현 및 실제 에이전트 검증 상태는 [검증 보고서](../validation/parallel-development-review.md)를 따른다. 확정 설계와 미검증 지원 환경을 혼동하지 않는다.
+설계 2.1 · ST-44~ST-64 · Core 0.7.0. 본 문서는 Decision 18~38의 원본이다. [Work Item](04-artifact-lifecycle.md)·[Gate](06-verification.md)·[Git](08-git-integration.md)의 기존 정책을 유지하며, 이전의 Core 잠금·FIFO·작업 사본·반영 복구 제외 정책을 이 범위에서 대체한다. 구현 및 실제 에이전트 검증 상태는 [검증 보고서](../validation/parallel-development-review.md)를 따른다. 확정 설계와 미검증 지원 환경을 혼동하지 않는다.
 
 ## 모드와 책임
 
@@ -39,7 +39,7 @@ COW/reflink를 우선 시도하고 미지원이면 일반 복제로 대체한다
 
 1. 원본에서 기존 Feature 개발 preflight 후 `start FEATURE_UUID ...`. Isolated는 pending Work UUID와 사본 경로를 반환한다. 새 Feature는 `start --discovery`로 영구 Feature UUID 없이 사본을 만들고, 공식 Discovery READY 후 Feature 등록 및 최초 `scope-expand --apply`로 범위를 결합한다. 이후 확대는 기존 승인을 유지한다.
 2. 프로젝트 최초 `/sdd.init`은 활성 Work가 없는 원본에서 전역 초기화한다. 개발 중 신규 Feature Discovery는 해당 사본에서만 한다.
-3. 같은 Codex/Claude 세션의 실제 편집 대상·명령 cwd·Sandbox 쓰기 권한·원본 Core 직접 변경 차단·자연 Hook 원본 연결을 확인한다. `workspace enter ID --plan ENTRY.json`은 agent/session/scope, 여섯 checks, 선택 대상에 존재하는 실제 evidence, execution 설정을 받는다. 미확인·권한 거부·다른 세션은 차단하며 Direct로 자동 Fallback하지 않는다. 임의 true 선언은 실제 PoC를 대체하지 않는다.
+3. 같은 Codex/Claude 세션의 실제 편집 대상·명령 cwd·Sandbox 쓰기 권한·원본 Core 직접 변경 차단·자연 Hook 원본 연결을 확인한다. `workspace enter ID --stdin`은 agent/session/scope, 여섯 checks, 선택 대상에 존재하는 실제 evidence, execution 설정을 받는다. 미확인·권한 거부·다른 세션은 차단하며 Direct로 자동 Fallback하지 않는다. 임의 true 선언은 실제 PoC를 대체하지 않는다.
 4. 각 네이티브 도구에 절대 작업 경로를 지정한다. shell cd는 다른 도구의 루트를 바꾸지 않는다. Claude Read/Edit/Write와 Bash, Codex apply_patch와 실행 cwd를 각각 확인한다. Windows 네이티브 경로와 Git Bash 파싱을 구분하고 기존 Hook runner의 argv/인코딩 정책을 재사용한다.
 5. 공식 Spec Kit의 형식·라이프사이클·스크립트는 수정하지 않는다. Git 없는 사본에서 공식 지원 경로를 사용한다. `SPECIFY_INIT_DIR`, `SPECIFY_FEATURE_DIRECTORY`, `SPECIFY_FEATURE_NO_PERSIST=1`을 명시하고 `GIT_CEILING_DIRECTORIES`를 사본 부모로 두어 상위 Git을 발견하지 않게 한다. 실제 공식 create/setup/prerequisite 실행과 에이전트 전체 흐름 검증은 별개다.
 
@@ -121,3 +121,7 @@ stateDiagram-v2
 Monitor는 원본에서 실행하고 등록된 같은 프로젝트의 Workspace/후보만 읽는다. 원본 Git diff와 사본 상태를 섞지 않고 선택 Scope·미반영 표시를 한다. 기존 세션 ID와 자연 Hook의 cwd를 등록 경로로 해석하여 원본 이벤트 저장소로 연결한다. 출처 경로를 믿고 미등록 외부 루트를 읽지 않는다. 기존 Living Office·Reader·CEO의 권한은 확대하지 않는다. Monitor 없이도 Core 통합이 동작한다.
 
 수동 Sync의 의도·승인·외부 변경 계약은 유지한다. Isolated 정상 개발 통합과 외부 변경 Sync를 혼동하지 않는다. 원본 Sync는 활성 작업 종료 후 기존의 명시적 승인·kind=reconciliation Work·실제 Gate·complete 경로로 수행한다. 적용 시 Snapshot/Publish와 짧은 Metadata 잠금으로 입력을 재확인한다. 임의 모드 Fallback·자동 Sync·사본 통합 승인 전용은 금지한다.
+
+## Fileless 내부 통합
+
+Core 0.7은 동일 Work의 기존 진입/준비 정책과 직접 stdin 입력을 재사용한다. 원본 완료 전 latest source·의미/간접 영향·Gate·FIFO·저널 경계를 유지한다. publication 준비의 complete_work는 DTO를 내부 함수로 받아 운반 파일을 만들지 않는다. Snapshot/후보 매니페스트·resolutions·재검증 이관·실제 backup/journal은 복구 소비 데이터이므로 보존한다. 자동 사본 진입/권한 Fallback·최근 Work ID 추정·새 Agent는 추가하지 않는다.

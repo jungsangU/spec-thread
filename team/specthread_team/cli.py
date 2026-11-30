@@ -1,5 +1,6 @@
 """Local Team server commands."""
 import argparse
+import os
 from getpass import getpass
 from pathlib import Path
 import sys
@@ -15,6 +16,9 @@ from .schema import ensure_schema, prepare_local_database, upgrade_database
 
 
 def main(argv=None):
+    os.environ.update(PYTHONUTF8="1",PYTHONIOENCODING="utf-8")
+    for stream in (sys.stdin,sys.stdout,sys.stderr):
+        if hasattr(stream,"reconfigure"):stream.reconfigure(encoding="utf-8",errors="replace")
     parser = argparse.ArgumentParser(prog="specthread-team")
     parser.add_argument("--database", required=True, type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -93,3 +97,7 @@ def main(argv=None):
         engine.dispose()
     print(identifier)
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

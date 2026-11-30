@@ -1,10 +1,10 @@
-"""Short-lived Office roles for native agent permission requests."""
+"""User-controlled persistent Office roles for native agent permission requests."""
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import time
 
-from sdd_core.office import LEASE_SECONDS, active_role, location
+from sdd_core.office import active_role, location
 COMMANDS = frozenset({
     "pwd", "ls", "ls -a", "ls -l", "ls -la",
     "git branch --show-current", "git rev-parse --show-toplevel",
@@ -26,7 +26,7 @@ def set_office_role(root, role, enabled):
     with NamedTemporaryFile(dir=folder, delete=False, mode="w", encoding="utf-8") as stream:
         temporary = Path(stream.name)
         try:
-            json.dump(time.time() + LEASE_SECONDS, stream)
+            json.dump({"enabled": True}, stream)
             stream.close()
             temporary.replace(state)
         finally:

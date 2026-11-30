@@ -383,3 +383,31 @@ class WorkspaceTest(unittest.TestCase):
         plan['resume_confirm']=blocked['resume_hash']
         result=ws.integrate(self.origin,self.id,plan)
         self.assertEqual(result['status'],'integrated')
+
+    def test_fileless_prepare_and_integration_preserve_original_completion_boundary(self):
+        import io
+        from unittest.mock import patch
+        self.enter();self.f.root=self.root
+        (self.root/'specs/a/tasks.md').write_text('- [x] T001 Existing in-process behavior verified\n')
+        gate=self.f.command_gate()
+        plan={'profile':self.f.classification(),'gates':[gate],
+              'procedures':{name:{'status':'done','conclusion':'Explicit Core fixture actual artifact assessed','evidence':['basis.md']} for name in ('plan','tasks','implement')}}
+        before={p.relative_to(self.root).as_posix() for p in self.root.rglob('*.json')}
+        with patch('sys.stdin',io.StringIO(json.dumps(plan))):
+            code,out,error=self.f.cli('develop-prepare',self.id,'--stdin','--apply')
+        self.assertEqual(code,0,error)
+        self.assertEqual(self.f.cli('gate-run',self.id,'project-tests')[0],0)
+        self.assertEqual(read_document(self.origin,'work-items.yaml')['work_items'][0]['status'],'pending')
+        with patch('sys.stdin',io.StringIO(json.dumps({'findings':[{'assessment':'SAFE','evidence':'Explicit candidate completion attempt'}]}))):
+            self.assertEqual(self.f.cli('develop-finish',self.id,'--stdin')[0],1)
+        preview=ws.integrate(self.origin,self.id)['preview']
+        completion={'actual_features':[fixture.A],'findings':[{'assessment':'SAFE','evidence':'Actual fixture source changes and dependency boundary assessed'}],
+                    'evidence':[{'ref':'test-result.txt'}]}
+        request={'preview':content_hash(preview),'findings':completion['findings'],'completion':completion}
+        self.f.root=self.origin
+        with patch('sys.stdin',io.StringIO(json.dumps(request))):
+            code,out,error=self.f.cli('workspace','integrate',self.id,'--stdin')
+        self.assertEqual(code,0,error);self.assertEqual(json.loads(out)['status'],'integrated')
+        self.assertEqual(read_document(self.origin,'work-items.yaml')['work_items'][0]['status'],'completed')
+        self.assertFalse((self.origin/'.specify/integration-completion.json').exists())
+        self.assertFalse(any(self.origin.rglob('PROFILE.json')))
