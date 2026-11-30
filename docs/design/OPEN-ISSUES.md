@@ -110,11 +110,11 @@ Monitor 주제 연결 후속 수정: 절대 Python/runner 경로·Windows/PowerS
 | T23~T28 출력·Evidence | 현재 Work vs 전체 이력, 성공 요약 vs 원본, 실패 원본/경고·stderr·exit 보존 검사. 기존 실행/재사용·Evidence·실패 차단 회귀 유지 | 외부 도구별 모든 임의 언어의 성공 stdout 경고를 Core가 해석하지 않음. 도구 자체 요약 옵션과 필요 원본 조회를 사용 |
 | T29~T34 복원 | 기존 선택 query, 현재 Gate의 실제 STALE 산출, 동일 Work PASS 재사용, Direct/Isolated 기존 상태·범위 차단 검사. 새 요약/컨텍스트 파일 없음 | 네이티브 compaction 후 선택적 복원·불필요 정상 복원 방지는 실제 세션 행동 인수 미확인 |
 | T35~T42 권고·설명·캐시 | Skill만의 정적 모델 권고·사용자 선택·중요 설명 유지·안정 지침/동적 입력 분리. 새 모델 호출·캐시/설명 모듈/DB 없음 | 모델별 실제 출력 습관·캐시 적중/구독/지연 효과와 입력 감소 비교는 미측정 |
-| T43·T44 제공자 수집 | 현재 실제 Codex 로그에서 입출력·캐시·추론 수치 접근을 확인. Claude는 동일 세션 transcript/청크 중복 제거 fixture 검사와 UI 경로 구현 | Claude 실행 파일이 없어 실제 네이티브 Claude 토큰 PoC 미실행. Windows 실제 새 버전 실행도 미확인 |
+| T43·T44 제공자 수집 | 현재 실제 Codex 로그에서 입출력·캐시·추론 수치 접근을 확인. Claude는 동일 세션 transcript/청크 중복 제거 fixture 검사와 UI 경로 구현 | Claude 실행 파일이 없어 실제 네이티브 Claude 토큰 PoC 미실행. Windows 설치·업데이트 CI는 아래 추가 인수 결과 참조 |
 | T45~T51 집계·표시 | Monitor의 nullable 구성, 부분집합/중복·리셋·Work/단계 전환·누락 구간·같은 session 재수집·병렬 분리 검사. 실제 서버+브라우저에서 구성/미제공·미귀속·모바일 표시 확인 | Work/단계는 동일 명시 범위의 연속 수치 구간만 가능. 네이티브 수치/경계 없는 구간, 모델별 분해·전체 Work/프로젝트 생애 누적·공식 Skill별 사용량은 측정 불가. 브라우저 제공자 입력은 fixture |
 | T52~T58 기능 보존 | Core·Monitor·Team 회귀 검사로 수집 fail-open, Monitor 없는 Core, Reader/CEO, 기존85~100·필수 Gate/승인·Direct/Isolated 계약 확인. Team 발행 스키마에 usage 추가 없음 | 사용자 실제 병렬 네이티브 세션·원격 Team/Windows 전체 흐름은 별도 실행 확인 |
 | T59~T62 협업 이력 | 기존016/017/050/053 후속 반영,055~059 새 주제.101~110→기존/새 이력 및 ST-ID 추적·대표 유형/집계 검산. AGENTS에 제품 저장소 한정 명시 | 과거 원문 미확인 범위는 기존 표기 유지. 배포 Skill/런타임에 이력 작성 의무 없음 |
-| T63·T64 문서·업데이트 | Markdown 링크/구조·설계2.2, HTML3개 브라우저/가이드 생성 대조, 실제 wheel의 Codex/Claude 새 설치와0.7.0→0.8.0 업데이트. 기존 Baseline 바이트 보존 확인 | 현재 버전의 Windows·Claude 실제 실행 인수와 GitHub CI는 미실행. 과거 버전의 CI 성공을 현재 성공으로 대체하지 않음 |
+| T63·T64 문서·업데이트 | Markdown 링크/구조·설계2.2, HTML3개 브라우저/가이드 생성 대조, 실제 wheel의 Codex/Claude 새 설치와0.7.0→0.8.0 업데이트. 기존 Baseline 바이트 보존 확인 | 실제 사용자 Claude 세션 인수는 미실행. 현재 버전의 Windows·Linux CI와 설치·업데이트는 아래 결과 참조; 이전 버전 결과와 구분 |
 
 ### 확인한 크기와 미측정 효과
 
@@ -124,4 +124,4 @@ Monitor 주제 연결 후속 수정: 절대 Python/runner 경로·Windows/PowerS
 
 최종 회귀 실행은 Core177개 중176통과·Windows 전용1생략, Monitor42개 중41통과·Windows 전용1생략, Team16개 모두 통과다. Markdown32개 링크/구조·문서 JSON 실행 예시·HTML 가이드 생성 대조·세 HTML 및 Monitor 상세의 브라우저 확인을 통과했다. 실제 wheel 설치/업데이트는 공식 Spec Kit1.4.0·양 에이전트 설치 구조에서 실행했으며 네이티브 모델 세션 행동 검증과 구분한다.
 
-Windows 업데이트 추가 점검: 배포 진입점의 -X utf8·UTF-8 환경/stdio 설정을 유지하고, 일반 Gate 자손 프로세스/출력과 통합 중 병렬 Work YAML 읽기를 명시 UTF-8로 보완했다. CP949 환경·한글/이모지 경로의 자식/손자 출력 및 병렬 이력 보존 회귀를 추가했고 Windows CI는 실제 설치 후 업데이트까지 검사한다. 현재 PR의 실제 Windows 결과는 병합 전 CI로 확인한다.
+Windows 업데이트 추가 점검: 배포 진입점의 -X utf8·UTF-8 환경/stdio 설정을 유지하고, 일반 Gate 자손 프로세스/출력과 통합 중 병렬 Work YAML 읽기를 명시 UTF-8로 보완했다. CP949 환경·한글/이모지 경로의 자식/손자 출력 및 병렬 이력 보존 회귀를 추가했고 Windows CI는 실제 설치 후 업데이트까지 검사한다. 구현 커밋 b600e0a의 Windows runner에서 CP949 환경·한글/이모지 프로젝트 경로의 실제 설치→업데이트→Monitor 실행 도움말 단계와 자식/손자 출력 회귀가 성공했다. [Windows 실행 근거](https://github.com/jungsangU/spec-thread/actions/runs/46463881703/job/142007147896). Windows Team/Sync 검사도 같은 실행에서 통과했다. 이는 Windows CLI·Hook/패키지 계약 확인이며 실제 사용자 Claude 모델 세션·공식 Skill 호출 PoC를 대신하지 않는다.
