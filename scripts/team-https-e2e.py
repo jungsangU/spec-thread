@@ -100,7 +100,7 @@ def exercise_server(project_root, project, work, developer, fixture):
                     if local_http:
                         launcher = project_root / "specthread"
                         connected = subprocess.run([sys.executable, str(launcher), "connect", "--team", url], input="\ntemporary-test-password\n",
-                                                   capture_output=True, text=True, timeout=20, env=child_env, cwd=project_root)
+                                                   capture_output=True, text=True, encoding="utf-8", timeout=20, env=child_env, cwd=project_root)
                         assert connected.returncode == 0, connected.stderr
                         assert client.post(target + "/connect-local", json={"label": "fixture"}).status_code == 409
                         command = [sys.executable, str(launcher), "publish"]
@@ -117,7 +117,7 @@ def exercise_server(project_root, project, work, developer, fixture):
                     client.put(target + f"/members/{member}").raise_for_status()
                     client.put(target + f"/developers/{developer}/{member}").raise_for_status()
                     start = monotonic()
-                    first = subprocess.run(command, text=True, capture_output=True, env=child_env, cwd=project_root)
+                    first = subprocess.run(command, text=True, capture_output=True, encoding="utf-8", env=child_env, cwd=project_root)
                     first_elapsed = monotonic() - start
                     assert first.returncode == 0, first.stderr
                     rows = client.get(target + "/records", params={"query": "발행 parser"}).raise_for_status().json()
@@ -131,7 +131,7 @@ def exercise_server(project_root, project, work, developer, fixture):
                     assert not {"gate_results", "command", "evidence"} & record.keys()
                     assert client.get(target + "/records", params={"query": "재시도 규칙"}).raise_for_status().json()[0]["kind"] == "special_logic"
                     assert client.get(target + "/records", params={"query": "중앙 저장소"}).raise_for_status().json()[0]["kind"] == "decision"
-                    unchanged = subprocess.run(command, check=True, text=True, capture_output=True, env=child_env, cwd=project_root)
+                    unchanged = subprocess.run(command, check=True, text=True, capture_output=True, encoding="utf-8", env=child_env, cwd=project_root)
                     assert unchanged.stdout.strip() == "No changes to publish"
                     # A pending, unconfigured Work must not block completed publication,
                     # overwrite its Feature requirements, or delete decisions/special logic.
