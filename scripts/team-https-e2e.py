@@ -182,7 +182,7 @@ def exercise_server(project_root, project, work, developer, fixture):
                     if os.environ.get("SPECTHREAD_TEAM_BROWSER_CHECK"):
                         subprocess.run([os.environ["SPECTHREAD_TEAM_NODE"], os.environ["SPECTHREAD_TEAM_BROWSER_CHECK"], url], check=True)
                     transport = "local HTTP" if local_http else "HTTPS"
-                    print(f"PASS: Core completion → Sync {transport} → Team search, no-op, backup, restoration and republish")
+                    print(f"PASS: Core completion -> Sync {transport} -> Team search, no-op, backup, restoration and republish")
             finally:
                 server.should_exit = True
                 thread.join(timeout=10)
