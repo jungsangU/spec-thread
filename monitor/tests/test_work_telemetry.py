@@ -12,7 +12,7 @@ class WorkTelemetryTest(unittest.TestCase):
     def test_claude_counts_usage_without_copying_messages_and_deduplicates_chunks(self):
         with TemporaryDirectory() as temp:
             root=Path(temp);config=root/'config';path=config/'projects/p/session.jsonl';path.parent.mkdir(parents=True)
-            rows=[{'cwd':str(root),'sessionId':'session','type':'user','message':'NEVER COPY THIS'}]
+            rows=[{'cwd':str(root),'sessionId':'session','type':'user','message':'NEVER COPY THIS'+'x'*20000}]
             for output in (2,5):rows.append({'sessionId':'session','type':'assistant','message':{'id':'m1','content':'PRIVATE','usage':{'input_tokens':10,'output_tokens':output,'cache_read_input_tokens':3}}})
             path.write_text('\n'.join(json.dumps(row) for row in rows),encoding='utf-8')
             raw={'hook_event_name':'Stop','session_id':'session','transcript_path':str(path)}
@@ -22,7 +22,7 @@ class WorkTelemetryTest(unittest.TestCase):
                 self.assertEqual(token_usage(result,'claude')['total'],18)
                 self.assertIsNone(claude_usage(raw,[root/'other']))
                 self.assertIsNone(claude_usage({**raw,'session_id':'foreign'},[root]))
-                self.assertIsNone(claude_usage({**raw,'hook_event_name':'PreToolUse'},[root]))
+                self.assertEqual(claude_usage({**raw,'hook_event_name':'PreToolUse'},[root])['usage']['output_tokens'],5)
 
     def test_unknown_usage_stays_unknown_and_codex_cumulative_is_not_doubled(self):
         self.assertIsNone(token_usage({},'codex'))
@@ -97,3 +97,39 @@ class WorkTelemetryTest(unittest.TestCase):
         connect_sessions(baseline,sessions);self.assertIsNone(sessions[0]['context']['project_topic'])
         baseline['items']=[];connect_sessions(baseline,sessions)
         self.assertIsNone(sessions[0]['context']['project_topic'])
+
+    def test_codex_native_rollout_matches_runtime_session_and_uses_reported_total(self):
+        from datetime import datetime,timezone
+        from uuid import uuid4
+        from specthread_monitor.telemetry import codex_usage
+        from sdd_core.cli import uuid7
+        runtime=str(uuid7());thread=str(uuid7())
+        with TemporaryDirectory() as temp:
+            root=Path(temp);home=root/'codex';folder=home/'sessions'/datetime.now(timezone.utc).strftime('%Y/%m/%d');folder.mkdir(parents=True)
+            path=folder/f'rollout-2026-11-30T00-00-00-{thread}.jsonl'
+            header={'type':'session_meta','payload':{'id':thread,'session_id':runtime,'cwd':str(root)}}
+            event={'type':'event_msg','payload':{'type':'token_count','info':{'total_token_usage':{'input_tokens':100,'output_tokens':30,'cached_input_tokens':50,'cache_write_input_tokens':4,'total_tokens':134}}}}
+            path.write_text(json.dumps(header)+'\n'+json.dumps(event)+'\n',encoding='utf-8')
+            with patch.dict(os.environ,{'CODEX_HOME':str(home)}):
+                usage=codex_usage(runtime,[root]);self.assertEqual(usage['total'],134);self.assertEqual(usage['cache_read'],50)
+                self.assertTrue(usage['cumulative']);self.assertFalse(usage['partial'])
+                self.assertIsNone(codex_usage(runtime,[root/'foreign']))
+                self.assertIsNone(codex_usage(str(uuid4()),[root],transcript_path=path))
+                outside=root/f'rollout-{thread}.jsonl';outside.write_bytes(path.read_bytes())
+                self.assertIsNone(codex_usage(runtime,[root],transcript_path=outside))
+                path.write_text(json.dumps(header)+'\n'+json.dumps({'type':'event_msg','payload':{'type':'token_count','info':{}}})+'\n',encoding='utf-8')
+                self.assertIsNone(codex_usage(runtime,[root]))
+
+    def test_cumulative_usage_survives_followup_hooks_without_double_counting(self):
+        from specthread_monitor.project_events import record,read
+        from specthread_monitor.events import collect
+        with TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            with patch('specthread_monitor.project_events.location',return_value=root/'events'):
+                event={'cwd':str(root),'session_id':'claude-session','hook_event_name':'PostToolUse'}
+                record(root,'claude',{**event,'usage':{'input_tokens':10,'output_tokens':5},'usage_cumulative':True})
+                for _ in range(4):record(root,'claude',event)
+                usage=collect(root,[],read(root))['sessions'][0]['usage']
+                self.assertEqual(usage['total'],15)
+                record(root,'claude',{**event,'session_id':'other'})
+                self.assertNotIn('usage',read(root)[-1][1])

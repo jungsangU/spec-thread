@@ -194,6 +194,17 @@ class MonitorServer(HTTPServer):
             agent = configured_agent(self.root)
             activity = collect(self.root, self.sources, read_project_events(self.root),
                                idle_seconds=self.idle_seconds, project_configured=agent is not None)
+            # Native project Hooks need not include provider usage. Fill missing
+            # counters from this exact session's verified local rollout only.
+            from .telemetry import codex_usage
+            for session in activity['sessions']:
+                if session['agent']!='codex' or session.get('usage') is not None:continue
+                roots=[self.root]
+                if session.get('workspace'):
+                    try:roots.append(self.workspace_root(session['workspace']))
+                    except (OSError,ValueError,KeyError):pass
+                usage=codex_usage(session['session'],roots)
+                if usage is not None:session['usage']=usage
             connect_sessions(data["baseline"], activity["sessions"])
             activity["project_agent"] = agent
             activity["session_gates"] = session_gates(data["baseline"].get("items", []), activity["sessions"])

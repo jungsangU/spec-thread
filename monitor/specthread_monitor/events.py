@@ -300,9 +300,11 @@ def token_usage(raw, agent):
     input=number('input_tokens');output=number('output_tokens')
     if input is None or output is None:return None
     cache_read=number('cache_read_input_tokens') or number('cached_input_tokens') or 0
-    cache_write=number('cache_creation_input_tokens') or 0
+    cache_write=number('cache_creation_input_tokens') or number('cache_write_input_tokens') or 0
+    total=number('total_tokens') if agent=='codex' else None
+    if total is None:total=input+output+(cache_read+cache_write if agent=='claude' else 0)
     return {'input':input,'output':output,'cache_read':cache_read,'cache_write':cache_write,
-            'total':input+output+(cache_read+cache_write if agent=='claude' else 0),'cumulative':cumulative,'partial':raw.get('usage_partial') is True}
+            'total':total,'cumulative':cumulative,'partial':raw.get('usage_partial') is True}
 
 
 def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configured=False):

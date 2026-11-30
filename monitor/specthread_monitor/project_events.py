@@ -29,17 +29,25 @@ def record(root, agent, event):
         return
     # Carry only an explicitly observed link for this exact native session. This
     # keeps the link available after the original command leaves the 256-event tail.
-    from .events import observed_gate_work
+    from .events import observed_gate_work, token_usage
     event = dict(event)
-    if observed_gate_work(event) is None:
+    needs_work=observed_gate_work(event) is None
+    needs_usage=token_usage(event,agent) is None
+    if needs_work or needs_usage:
         session = event.get("session_id")
         if isinstance(session,str):
             for _, previous in reversed(read(root)):
                 if previous.get("agent")==agent and previous.get("session_id")==session:
                     link=observed_gate_work(previous)
-                    if link:
+                    if needs_work and link:
                         event["gate_work"]={"work":link["work"],"phase":None}
-                        break
+                        needs_work=False
+                    if needs_usage and previous.get('usage_cumulative') is True and token_usage(previous,agent) is not None:
+                        event['usage']={key:value for key,value in previous['usage'].items()
+                                        if key in ('input_tokens','output_tokens','cached_input_tokens','cache_read_input_tokens','cache_creation_input_tokens','cache_write_input_tokens','total_tokens') and type(value) is int and 0<=value<=10**12}
+                        event.update(usage_cumulative=True,usage_partial=previous.get('usage_partial') is True)
+                        needs_usage=False
+                    if not needs_work and not needs_usage:break
     event = {**event, "agent": agent, "observed_at": time.time()}
     identifier = f"{time.time_ns()}-{secrets.token_hex(6)}"
     pending = folder / f"{identifier}.tmp"
