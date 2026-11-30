@@ -114,11 +114,12 @@ def main(argv=None):
     project_identity.add_argument("--fork-from", type=UUID, help="Assign a new ID to an independent fork, confirming the current ID")
     commands.add_parser("team-snapshot", help="Read the official Team publication projection")
     developer = commands.add_parser("developer-profile", help="Set the local developer profile")
-    developer.add_argument("id", help="Developer UUID")
-    developer.add_argument("name", help="Developer display name")
+    developer.add_argument("id", nargs="?", help="Developer UUID")
+    developer.add_argument("name", nargs="?", help="Developer display name")
+    developer.add_argument("--name", dest="display_name",help="Generate developer UUID inside Core")
     commands.add_parser("developer-profile-status", help="Display the current local developer profile")
     discovery = commands.add_parser("discovery-gate")
-    discovery.add_argument("plan", type=Path)
+    discovery.add_argument("plan", type=Path, nargs="?")
     discovery.add_argument("--issue-id", action="store_true")
     hash_command = commands.add_parser("fingerprint")
     hash_command.add_argument("paths", nargs="+")
@@ -132,7 +133,7 @@ def main(argv=None):
     transition.add_argument("status", choices=["in_progress", "suspended", "failed"])
     finish = commands.add_parser("complete")
     finish.add_argument("id")
-    finish.add_argument("plan", type=Path)
+    finish.add_argument("plan", type=Path, nargs="?")
     preflight = commands.add_parser("preflight", help="Read-only installation and development entry checks")
     phases = preflight.add_subparsers(dest="phase", required=True)
     for phase in ("init", "develop"):
@@ -146,24 +147,24 @@ def main(argv=None):
     version_check.add_argument("--agent", choices=["codex", "claude"])
     version_check.add_argument("features", nargs="*")
     sync = commands.add_parser("version-sync")
-    sync.add_argument("plan", type=Path)
+    sync.add_argument("plan", type=Path, nargs="?")
     sync.add_argument("--confirm", metavar="APPROVAL_HASH")
     for name in ("analysis-record", "feature-register"):
-        commands.add_parser(name).add_argument("plan", type=Path)
+        commands.add_parser(name).add_argument("plan", type=Path, nargs="?")
     development = commands.add_parser("develop-check")
     development.add_argument("features", nargs="+")
     retirement = commands.add_parser("feature-retire")
     retirement.add_argument("id")
-    retirement.add_argument("plan", type=Path)
+    retirement.add_argument("plan", type=Path, nargs="?")
     retirement.add_argument("--confirm")
     scope = commands.add_parser("scope-expand")
     scope.add_argument("id")
-    scope.add_argument("plan", type=Path)
+    scope.add_argument("plan", type=Path, nargs="?")
     scope.add_argument("--confirm")
     scope.add_argument('--apply',action='store_true')
     gates = commands.add_parser("gates")
     gates.add_argument("id")
-    gates.add_argument("plan", type=Path)
+    gates.add_argument("plan", type=Path, nargs="?")
     gates.add_argument("--confirm")
     gates.add_argument("--apply", action="store_true")
     gates.add_argument("--compose", action="store_true")
@@ -178,7 +179,7 @@ def main(argv=None):
     install = commands.add_parser("install-skills")
     install.add_argument("agent", choices=["codex", "claude"])
     reconcile = commands.add_parser("reconcile")
-    reconcile.add_argument("plan", type=Path)
+    reconcile.add_argument("plan", type=Path, nargs="?")
     reconcile.add_argument("--confirm")
     refresh = commands.add_parser("gate-refresh")
     refresh.add_argument("id")
@@ -186,12 +187,12 @@ def main(argv=None):
     refresh.add_argument("--confirm")
     refresh.add_argument("--apply", action="store_true")
     policy = commands.add_parser('verification-policy')
-    policy.add_argument('plan', type=Path)
+    policy.add_argument('plan', type=Path, nargs='?')
     policy.add_argument('--apply', action='store_true')
     policy.add_argument('--confirm')
     profile = commands.add_parser('profile')
     profile.add_argument('id')
-    profile.add_argument('plan', type=Path)
+    profile.add_argument('plan', type=Path, nargs='?')
     profile.add_argument('--apply', action='store_true')
     profile.add_argument('--confirm')
     for delegated in (gates, refresh, policy, profile):
@@ -199,11 +200,11 @@ def main(argv=None):
     step = commands.add_parser('procedure')
     step.add_argument('id')
     step.add_argument('step', choices=sorted(verification.STEPS))
-    step.add_argument('plan', type=Path)
+    step.add_argument('plan', type=Path, nargs='?')
     baseline_write=commands.add_parser('baseline-write')
     baseline_write.add_argument('name',choices=['project.md','architecture.md','decisions.md'])
-    baseline_write.add_argument('plan',type=Path)
-    commands.add_parser('source-map').add_argument('plan',type=Path)
+    baseline_write.add_argument('plan',type=Path,nargs='?')
+    commands.add_parser('source-map').add_argument('plan',type=Path,nargs='?')
     mode_parser=commands.add_parser('mode')
     mode_parser.add_argument('mode',nargs='?',choices=['direct','isolated'])
     mode_parser.add_argument('--runtime-root',type=Path)
@@ -216,14 +217,49 @@ def main(argv=None):
     workspace.add_argument('--plan',type=Path)
     workspace.add_argument('--confirm')
     workspace.add_argument('--wait',action='store_true')
+    session_command=commands.add_parser('session',help='Bounded initial context; no Work Item history')
+    session_command.add_argument('--agent',choices=['codex','claude'])
+    query_command=commands.add_parser('query',help='Select one existing Feature, Work Item or Markdown section')
+    group=query_command.add_mutually_exclusive_group(required=True)
+    group.add_argument('--feature');group.add_argument('--work');group.add_argument('--document')
+    query_command.add_argument('--section');query_command.add_argument('--history',action='store_true')
+    enter_command=commands.add_parser('develop-enter',help='Preflight, assignee check, start and scoped current context')
+    enter_command.add_argument('features',nargs='*');enter_command.add_argument('--agent',required=True,choices=['codex','claude'])
+    enter_command.add_argument('--context',type=Path);enter_command.add_argument('--related',action='append',default=[])
+    enter_command.add_argument('--discovery',action='store_true')
+    for name in ('develop-prepare','develop-finish'):
+        command=commands.add_parser(name);command.add_argument('id');command.add_argument('plan',type=Path,nargs='?')
+        if name=='develop-prepare':
+            command.add_argument('--apply',action='store_true');command.add_argument('--confirm');command.add_argument('--ceo-confirm')
+    input_commands = {name: 'plan' for name in ('discovery-gate','complete','version-sync','analysis-record','feature-register',
+        'feature-retire','scope-expand','gates','reconcile','verification-policy','profile','procedure','baseline-write','source-map')}
+    input_commands.update(start='context', **{'develop-enter':'context','develop-prepare':'plan','develop-finish':'plan'}, **{'gate-run':'review', 'workspace':'plan'})
+    for name in input_commands:
+        commands.choices[name].add_argument('--stdin', action='store_true', help='Read one bounded UTF-8 JSON object; no input file')
     args = parser.parse_args(argv)
     try:
+        field = input_commands.get(args.command)
+        if field:
+            value = getattr(args, field, None)
+            stdin_requested = args.stdin or value == Path('-')
+            if stdin_requested:
+                if args.stdin and value is not None:
+                    raise ValueError('--stdin과 파일 입력은 함께 지정할 수 없습니다')
+                from .inputs import read_stdin
+                setattr(args, field, read_stdin())
+            elif value is not None:
+                setattr(args, field, read_plan(value))
+            elif args.command not in ('start','gate-run','workspace'):
+                raise ValueError('JSON 입력이 필요합니다. --stdin 또는 파일 경로를 지정하세요')
         root = args.root.resolve(strict=True)
         if not root.is_dir():
             raise ValueError(f"프로젝트 폴더가 아닙니다: {root}")
         if getattr(args, "ceo_confirm", None) is not None and (args.confirm is not None or args.apply):
             raise ValueError("--ceo-confirm은 --confirm 또는 --apply와 함께 사용할 수 없습니다")
         from . import workspaces
+        if args.command in ('session','query','develop-enter','develop-prepare','develop-finish'):
+            from . import development
+            # Recovery below still precedes state-changing operations.
         if args.command == "team-snapshot":
             from .team_snapshot import snapshot
             print(json.dumps(snapshot(root), ensure_ascii=False))
@@ -232,6 +268,22 @@ def main(argv=None):
             if (workspaces.runtime_path(root)/'transaction.json').exists() and not(args.command=='workspace' and args.action=='recover'):
                 workspaces.recover(root)
             if (workspaces.runtime_path(root)/'workspaces.json').exists():workspaces.prune_dead_workers(root)
+        if args.command=='session':
+            print(json.dumps(development.session(root,args.agent),ensure_ascii=False));return 0
+        if args.command=='query':
+            require_project(root)
+            print(json.dumps(development.query(root,feature=args.feature,work=args.work,history=args.history,document=args.document,section=args.section),ensure_ascii=False));return 0
+        if args.command=='develop-enter':
+            result=development.enter(root,args.agent,args.features,args.context,related=args.related,discovery=args.discovery)
+            print(json.dumps(result,ensure_ascii=False));return 2 if result['status']=='BLOCKED' else 0
+        if args.command=='develop-prepare':
+            confirmed=args.ceo_confirm or args.confirm
+            if args.ceo_confirm and not active_role(root,'ceo'):raise ValueError('현재 프로젝트 CEO 위임이 없습니다')
+            result=development.prepare(root,args.id,args.plan,apply=args.apply,confirm=confirmed,delegated=args.ceo_confirm is not None)
+            print(json.dumps(result,ensure_ascii=False));return 0
+        if args.command=='develop-finish':
+            result=development.finish(root,args.id,args.plan)
+            print(json.dumps(result,ensure_ascii=False));return 2 if result['status']=='BLOCKED' else 0
         if args.command == 'mode':
             require_project(root)
             print(json.dumps(workspaces.mode(root,args.mode,runtime_root=args.runtime_root,limits={key:value for key,value in {'resolution_attempts':args.resolution_attempts,'resolution_seconds':args.resolution_seconds}.items() if value is not None} or None,exclude=args.exclude)));return 0
@@ -258,7 +310,13 @@ def main(argv=None):
         if args.command=='source-map':
             require_project(root)
             from .records import update_sources
-            plan=read_plan(args.plan);update_sources(root,plan['base'],plan['updated']);return 0
+            plan=read_plan(args.plan)
+            if 'changes' in plan:
+                if set(plan)!={'changes'}:raise ValueError('Source Map 변경 입력과 전체 입력은 혼용할 수 없습니다')
+                from .records import update_source_records
+                update_source_records(root,plan['changes'])
+            else:update_sources(root,plan['base'],plan['updated'])
+            return 0
         if args.command == "office-approval":
             print(json.dumps({"ceo_gate_approval": active_role(root, "ceo")}))
         elif args.command == "uuid":
@@ -267,10 +325,14 @@ def main(argv=None):
             require_project(root)
             scaffold(root)
         elif args.command == "project-id":
-            require_project(root)
+            require_project(root,allow_quality_block=True,validate_baseline=False)
             print(ensure_project_id(root, fork_from=str(args.fork_from) if args.fork_from else None))
         elif args.command == "developer-profile":
             require_project(root)
+            if args.display_name is not None:
+                if args.id or args.name:raise ValueError('--name과 기존 ID/이름 위치 인자는 함께 사용할 수 없습니다')
+                args.id,args.name=str(uuid7()),args.display_name
+            if not args.id or not args.name:raise ValueError('명시적으로 입력한 담당자 이름이 필요합니다')
             print(json.dumps(set_developer_profile(root, args.id, args.name), ensure_ascii=False))
         elif args.command == "developer-profile-status":
             print(json.dumps(developer_profile(root), ensure_ascii=False))

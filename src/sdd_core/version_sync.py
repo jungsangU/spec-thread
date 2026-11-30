@@ -21,8 +21,9 @@ FOLDERS = {"codex": ".agents", "claude": ".claude"}
 ACTIVE = ("sdd-init", "sdd-develop", "sdd-sync", "sdd-mode")
 RETIRED = "sdd-commit"
 LEGACY_HASHES = {
-    "sdd-mode": set(),
+    "sdd-mode": {"dd973d1d17ddbb1e7f36d962efb83d6e552089068372373541095e1833c287a7"},
     "sdd-init": {
+        "09d6223082e61d565109a777b601b6e25600553602328edbe29d2dc73719e1f7",
         "219296e1b03f67970ace9253c4568b5aabc94ef2df464b4a9a3955dae5da9711",
         "a702f48ca9634570d08e7e1f7ab0ed0e6d9f930fec0fe86cce2b0717e9942705",
         "3ad4eb0792b88eafd07d7c7d5a5288664268b562ae05a79c2634b5e40d5fc865",
@@ -36,6 +37,7 @@ LEGACY_HASHES = {
         "8aed08fb376b14dbd36a52ad1d01a080254383f5955520165fbb328b3465b2e2",
     },
     "sdd-develop": {
+        "783cb41496cdcb727b09385abdca680669c7c5145f04d29596239ca3fca1bc05",
         "495131d0a5fae19335f8c1733a7087de77211aeee8f38ec906b2c7ceea87c295",
         "5c1c09e08e3a84684936f5e22ec114746206d550308d3d00c24977d38c69a68e",
         "c5e4509e85dd35aa20e4e7fd5ba4d50fb71b9871324b3388f41efc44d17eb78c",
@@ -53,6 +55,7 @@ LEGACY_HASHES = {
         "4dacdeba1eaacdfd8e3a06a240b3d78d664a2d6926246944bcee2ec3bbfec8df",
     },
     "sdd-sync": {
+        "df96757923aff05f5b3ea7cadb0d0e08c677a20c62081205a88ff0a783923f99",
         "8d2c639db5281f14f3f1e5a5311129202bb694882a7ad025e4c1d9485f82aa3a",
         "9e1ec8a78aee383badc524307d0cd8e2b14e7397442065aae6e2dc5c493785ae",
         "a6ea26b5d0d16617a94742ed48df4370cb72444bdbe301f5e280e07fbb49782d",
@@ -74,11 +77,18 @@ MIGRATIONS = {
     "0.4.0": ("0.5.0", "risk-profiles-and-reusable-verification"),
     "0.5.0": ("0.5.1", "scoped-development-skill-policy"),
     "0.5.1": ("0.6.0", "isolated-work-items-and-cooperative-concurrency"),
+    "0.6.0": ("0.7.0", "fileless-integrated-development"),
 }
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+# Exact managed pre-Windows-fix bundles from the pending 0.7.0 build.
+LEGACY_HASHES['sdd-init'].add('03c6b450067a0a3af7008f2556336dbd6378a22f5dabec8ee9e0202b35b9c02e')
+LEGACY_HASHES['sdd-mode'].add('596c917d76856ae9c4da5077030e48ca958199398956befb83f32a3af98e2127')
+LEGACY_HASHES['sdd-develop'].add('339edd2ada51f23b09d07d669e556af1a2930892e45c9098f87b5fef800d70db')
+LEGACY_HASHES['sdd-sync'].add('fe1ee37323890e7d64732e84edd58a95585e95ce7fb946a2cc71ad24d0f40f8d')
 
 
 def json_bytes(data):
@@ -142,11 +152,14 @@ def runner_bytes(python=None, package=None):
     python = sys.executable if python is None else python
     package = str(Path(__file__).resolve().parents[1]) if package is None else package
     text = ("#!/usr/bin/env python3\n# SpecThread managed project runner\n"
-            "import os, sys\n"
+            "import os, sys, subprocess\n"
+            "os.environ.update(PYTHONUTF8='1', PYTHONIOENCODING='utf-8')\n"
+            "for stream in (sys.stdin, sys.stdout, sys.stderr):\n"
+            "    if hasattr(stream, 'reconfigure'): stream.reconfigure(encoding='utf-8', errors='replace')\n"
             f"python = {python!r}\n"
             f"package = {package!r}\n"
             "if os.path.abspath(sys.executable) != os.path.abspath(python):\n"
-            "    os.execv(python, [python, __file__, *sys.argv[1:]])\n"
+            "    sys.exit(subprocess.call([python, '-X', 'utf8', __file__, *sys.argv[1:]], env=os.environ.copy()))\n"
             "sys.path.insert(0, package)\n"
             "from sdd_core.cli import main\n"
             "sys.exit(main())\n")
@@ -159,9 +172,9 @@ def interrupted_setup_runner(root, project, contents):
         return False
     try:
         lines = contents.decode().splitlines()
-        python = ast.literal_eval(lines[3].removeprefix("python = "))
-        package = ast.literal_eval(lines[4].removeprefix("package = "))
-    except (ValueError, SyntaxError, IndexError):
+        python = ast.literal_eval(next(line.removeprefix("python = ") for line in lines if line.startswith("python = ")))
+        package = ast.literal_eval(next(line.removeprefix("package = ") for line in lines if line.startswith("package = ")))
+    except (ValueError, SyntaxError, IndexError, StopIteration):
         return False
     if not isinstance(python, str) or not isinstance(package, str) or contents != runner_bytes(python, package):
         return False
@@ -465,7 +478,8 @@ def apply_sync(root, plan, outputs, features):
     for check in plan["quality"]:
         try:
             run = subprocess.run(check["command"], cwd=root, stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, text=True, errors="replace")
+                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                 env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8"})
             if run.stdout:
                 print(run.stdout, end="", file=sys.stderr)
             result = {"command": check["command"], "features": check["features"], "exit_code": run.returncode}

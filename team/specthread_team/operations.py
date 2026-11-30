@@ -22,7 +22,8 @@ def copy_database(source: Path, destination: Path):
                 if copy.execute("SELECT name FROM sqlite_master WHERE name='project_state'").fetchone() is None:
                     raise ValueError("The source is not a Team database")
                 copy.execute("PRAGMA journal_mode=DELETE")
-        with staged.open("rb") as stream:
+        # Windows FlushFileBuffers needs a writable descriptor.
+        with staged.open("r+b") as stream:
             os.fsync(stream.fileno())
         os.link(staged, destination)
     finally:

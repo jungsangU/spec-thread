@@ -27,6 +27,7 @@ def active_role(root, role):
         if folder.is_symlink() or state.is_symlink() or not state.is_file() or state.stat().st_size > 64:
             return False
         expires = json.loads(state.read_text(encoding="utf-8"))
+        if isinstance(expires,dict):return expires=={"enabled":True}
         now = time.time()
         return type(expires) in (float, int) and now < expires <= now + LEASE_SECONDS
     except (OSError, ValueError, KeyError, TypeError):

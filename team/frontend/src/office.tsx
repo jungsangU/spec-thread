@@ -99,7 +99,9 @@ const Sprite = memo(function Sprite({ index, pose = "idle", direction = "front",
     let column = pose === "walk" ? cycle : 0;
     if (pose === "cheer") [row, column] = [0, 3];
     if (pose === "coffee") [row, column] = [1, 3];
-    if (pose === "type") [row, column] = [2, 3];
+    // The atlas typing cell is a side view. At these rear-facing desks it
+    // leaves the room keyboard showing through the torso; use the rear silhouette.
+    if (pose === "type") [row, column] = [2, 0];
     if (pose === "rest") [row, column] = [3, side ? 1 : 0];
     let cancelled = false;
     void atlasFor(index).then((atlas) => {
@@ -114,10 +116,9 @@ const Sprite = memo(function Sprite({ index, pose = "idle", direction = "front",
       ctx.imageSmoothingEnabled = true;
       if (direction === "left") ctx.setTransform(-1, 0, 0, 1, 112, 0);
       const lift = pose === "walk" && frame % 2 === 1 ? 2 : 0;
-      const typing = pose === "type";
-      const shift = typing ? 4 + frame % 2 : 0;
-      const top = typing ? 14 : 10;
-      const height = typing ? 105 : 116;
+      const shift = 0;
+      const top = 10;
+      const height = 116;
       ctx.drawImage(atlas, x, Math.max(0, ground - 330 * ratio), cellWidth, 330 * ratio,
         8 + shift, top - lift, 96, height);
     }).catch(() => {});
@@ -135,40 +136,23 @@ export function AppearancePreview({ index }: { index: number }) {
   return <Sprite index={index} />;
 }
 
-const tracks: ReadonlyArray<{ home: Point; aisle: Point; turn: Point; pose: Pose; facing: Direction }> = [
-  { home: [20.3, 36.5], aisle: [26, 38], turn: [28, 41], pose: "type", facing: "back" },
-  { home: [45, 36.5], aisle: [51, 38], turn: [53, 41], pose: "type", facing: "back" },
-  { home: [71.3, 36.5], aisle: [77, 38], turn: [80, 41], pose: "type", facing: "back" },
-  { home: [24, 80], aisle: [24, 86], turn: [34, 86], pose: "coffee", facing: "left" },
-  { home: [38, 72], aisle: [35, 78], turn: [34, 84], pose: "idle", facing: "front" },
-  { home: [54, 96], aisle: [55, 97], turn: [66, 97], pose: "idle", facing: "front" },
-  { home: [82, 84], aisle: [89, 87], turn: [89, 96], pose: "rest", facing: "left" },
-  { home: [13, 95], aisle: [13, 90], turn: [21, 90], pose: "idle", facing: "front" },
+const tracks: ReadonlyArray<{ home: Point; pose: Pose; facing: Direction }> = [
+  { home: [20.3, 36.5], pose: "type", facing: "back" },
+  { home: [45, 36.5], pose: "type", facing: "back" },
+  { home: [71.3, 36.5], pose: "type", facing: "back" },
+  { home: [24, 80], pose: "coffee", facing: "left" },
+  { home: [38, 72], pose: "idle", facing: "front" },
+  { home: [54, 96], pose: "idle", facing: "front" },
+  { home: [82, 84], pose: "rest", facing: "left" },
+  { home: [13, 95], pose: "idle", facing: "front" },
 ];
 
-function scene(track: typeof tracks[number], time: number, celebrate: boolean) {
-  const { home, aisle, turn, pose, facing } = track;
-  const paths = [home, aisle, turn, aisle, home];
-  const travel = 6000;
-  if (time >= travel) {
-    return { x: home[0], y: home[1], pose: celebrate ? "cheer" as const : pose, direction: celebrate ? "front" as const : facing };
-  }
-  const segment = Math.floor(time / (travel / 4));
-  const portion = (time % (travel / 4)) / (travel / 4);
-  const [x, y] = paths[segment];
-  const dx = paths[segment + 1][0] - x;
-  const dy = paths[segment + 1][1] - y;
-  const direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "front" : "back");
-  return { x: x + dx * portion, y: y + dy * portion, pose: "walk" as const, direction: direction as Direction };
-}
 
 export function Office({ people, selected, celebrations, counts, onSelect }: {
   people: Developer[]; selected: string | null; celebrations: string[]; counts: Map<string, number>;
   onSelect: (id: string) => void;
 }) {
-  const [elapsed, setElapsed] = useState<number | null>(null);
   const [lineup, setLineup] = useState(() => people.map((person) => person.id));
-  const [held, setHeld] = useState<{ id: string; elapsed: number | null } | null>(null);
   useEffect(() => {
     setLineup((current) => {
       const active = new Set(people.map((person) => person.id));
@@ -176,31 +160,6 @@ export function Office({ people, selected, celebrations, counts, onSelect }: {
       return [...retained, ...active];
     });
   }, [people]);
-  useEffect(() => {
-    if (!people.length) return;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let timer: number | undefined;
-    let elapsedTime = 0;
-    function syncClock() {
-      window.clearInterval(timer);
-      if (media.matches) setElapsed(null);
-      else if (!document.hidden) {
-        setElapsed(elapsedTime);
-        timer = window.setInterval(() => {
-          elapsedTime += 125;
-          setElapsed(elapsedTime);
-        }, 125);
-      }
-    }
-    syncClock();
-    media.addEventListener("change", syncClock);
-    document.addEventListener("visibilitychange", syncClock);
-    return () => {
-      window.clearInterval(timer);
-      media.removeEventListener("change", syncClock);
-      document.removeEventListener("visibilitychange", syncClock);
-    };
-  }, [people.length]);
 
   const byId = new Map(people.map((person) => [person.id, person]));
   return <div className="office" aria-label="발행 이력을 재현하는 사무실">
@@ -209,10 +168,10 @@ export function Office({ people, selected, celebrations, counts, onSelect }: {
       if (!person) return null;
       const celebrate = celebrations.includes(person.id);
       const track = tracks[index];
-      const actorTime = elapsed !== null && held?.id === person.id ? held.elapsed : elapsed;
-      const poseTime = actorTime === null ? 6000 : (actorTime + index * 2100) % 14500;
-      const { x, y, pose, direction } = scene(track, poseTime, celebrate);
-      const frame = pose === "walk" || pose === "type" || pose === "coffee" ? Math.floor((actorTime ?? 0) / 125) % 4 : 0;
+      const [x,y]=track.home;
+      const pose: Pose=celebrate ? "cheer" : track.pose;
+      const direction: Direction=celebrate ? "front" : track.facing;
+      const frame=0;
       const count = counts.get(person.id) ?? 0;
       // The chair stays in the room art. Clip the actor only where their lower
       // sprite passes behind the chair, then reveal it sideways into the aisle.
@@ -223,8 +182,7 @@ export function Office({ people, selected, celebrations, counts, onSelect }: {
       return <button type="button" className="actor" key={person.id} data-activity={pose}
         aria-pressed={selected === person.id} style={style}
         data-behind-chair={chairEdge > 0 ? "true" : undefined}
-        onClick={() => onSelect(person.id)}
-        onFocus={() => setHeld({ id: person.id, elapsed })} onBlur={() => setHeld(null)}>
+        onClick={() => onSelect(person.id)}>
         <span className="label">{person.name}<small>오늘 {count}건</small></span>
         <Sprite index={appearanceFor(person)} pose={pose} direction={direction} frame={frame} />
         {celebrate && <span aria-hidden="true" className="office-spark" />}

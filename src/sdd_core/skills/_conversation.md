@@ -46,3 +46,11 @@ Example, an eligible handoff:
 다음은 **기능 개발 · sdd-develop**입니다. 이 기능부터 진행할까요?
 
 These are presentation examples, not evidence of a real project's readiness. Use the correct host-native spelling when showing an invocation: Codex `$sdd-develop`, Claude Code `/sdd-develop`. Rendered appearance depends on the host; these instructions do not create a custom GUI or guarantee identical model responses.
+
+### Focused context and direct input
+
+Load common context once with session when not already known, then query the explicit target. Reuse current facts across Work Items; reload affected facts after changes/compaction. No session summary file, history sweep or new cache DB. Default to develop-enter → semantic scope/risk judgment → develop-prepare → implementation/real procedures → develop-finish (Isolated keeps workspace integration). Do not surround integrated commands with duplicate status/preflight/profile/gates/completion calls. Send complex semantic input through stdin, never a transport JSON file. Preserve the existing project and Team ownership/approval/verification contracts.
+
+### Platform-safe Core execution
+
+Examples use `python3` on macOS/Linux. On Windows/PowerShell first check `python --version`, then `python3 --version`, and use a Python 3.11+ candidate with `-X utf8` for every Core command (for example `python -X utf8 .specify/sdd-core session --agent claude`). Never launch extensionless files by file association. Preserve each argument separately; never rejoin an argv list or an inline Python program with spaces. For installer/app/Team commands prefer the provided `.cmd` entry point or explicit Python. Ensure `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` are inherited by any child/grandchild process that reads or writes JSON or Korean text. These environment values are transport settings, not project configuration changes.

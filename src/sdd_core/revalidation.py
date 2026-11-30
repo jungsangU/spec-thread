@@ -4,7 +4,7 @@ import hashlib
 
 from .analysis import develop_check
 from .baseline import project_path, validate
-from .evidence import content_hash, current_result, planned_inputs
+from .evidence import content_hash, current_result, planned_inputs, tracked_paths
 from .gates import (STAGES, execute_gate, latest_revision, prepare_gate_plan,
                     register_gates, work_item)
 from .records import read_document, write_document
@@ -50,7 +50,8 @@ def prepare(root, identifier, stage='complete'):
                     ambiguous[name] = candidates
     revised = deepcopy(revision['gates'])
     for gate in revised:
-        for field in ('paths', 'evidence'):
+        for field in ('paths','dependency_paths','environment_paths','evidence'):
+            if field not in gate:continue
             gate[field] = [renames.get(ref.partition('#')[0], ref.partition('#')[0]) +
                            ('#' + ref.partition('#')[2] if '#' in ref else '') for ref in gate[field]]
         if gate['kind'] == 'command':
@@ -63,7 +64,7 @@ def prepare(root, identifier, stage='complete'):
         runs = item.get('gate_results', {}).get(gate['id'], [])
         status = current_result(root, runs[-1] if runs else None, {**gate, 'revision': revision['hash']})
         actions.append({'gate': gate['id'], 'status': status, 'action': 'reuse' if status == 'PASS' else 'run'})
-        watched.update(gate['paths'])
+        watched.update(tracked_paths(gate))
         watched.update(ref.partition('#')[0] for ref in gate['evidence'])
     # Bind candidate discovery too: a duplicate appearing after approval invalidates it.
     return {'work_item': identifier, 'stage': stage, 'previous': revision['hash'],

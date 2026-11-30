@@ -16,6 +16,19 @@ from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Requ
 from uuid import UUID, uuid4
 
 
+def prompt_secret(prompt):
+    # Windows getpass reads the console even when stdin is a redirected pipe.
+    # Read an explicitly supplied pipe without echoing its contents or waiting
+    # for a second, unrelated console; interactive terminals retain no-echo input.
+    if sys.stdin.isatty():
+        return getpass(prompt)
+    print(prompt, end='', file=sys.stderr, flush=True)
+    value = sys.stdin.readline()
+    if not value:
+        raise EOFError('Secret input closed')
+    return value.rstrip('\r\n')
+
+
 class RejectRedirect(HTTPRedirectHandler):
     def redirect_request(self, *_args, **_kwargs):
         return None
@@ -35,13 +48,16 @@ def _json(value):
 def build_package(snapshot, server, message):
     known = {(record["kind"], record["id"]): record["hash"] for record in server["records"]}
     changes = []
+    only_new={(r['kind'],r['id']) for r in snapshot.get('only_if_new',[])}
     for record in snapshot["records"]:
         key = (record["kind"], record["id"])
+        if key in known and (key in only_new or record['kind']=='work_item'):
+            known.pop(key);continue
         content_hash = sha256(_json(record["content"])).hexdigest()
         if known.pop(key, None) != content_hash:
             changes.append(dict(record, hash=content_hash))
     for kind, identifier in sorted(known):
-        if kind != "work_item":
+        if kind != "work_item" and not snapshot.get("partial",False):
             changes.append({"kind": kind, "id": identifier, "content": None, "hash": None})
     return {"schema": 1, "id": str(uuid4()), "head": server["head"], "revision": server["revision"],
             "message": message, "changes": changes}
@@ -89,6 +105,9 @@ def _save_pending(path, payload):
 
 
 def main(argv=None, *, token=None):
+    os.environ.update(PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
+    for stream in (sys.stdin,sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8',errors='replace')
     parser = argparse.ArgumentParser(prog="specthread-sync")
     parser.add_argument("--project", type=Path, default=Path.cwd())
     parser.add_argument("--team", required=True, help="Configured HTTPS Team URL")
@@ -111,7 +130,7 @@ def main(argv=None, *, token=None):
         if args.token_file and args.token_file.resolve().is_relative_to(root):
             raise ValueError("The token file must be outside the project")
         if token is None:
-            token = args.token_file.read_text(encoding="utf-8").strip() if args.token_file else getpass("Publisher token: ")
+            token = args.token_file.read_text(encoding="utf-8").strip() if args.token_file else prompt_secret("Publisher token: ")
         if not token:
             raise ValueError("Publisher token is empty")
         if pending.exists():
@@ -121,8 +140,8 @@ def main(argv=None, *, token=None):
             package = saved["package"]
         else:
             runner = root / ".specify" / "sdd-core"
-            result = subprocess.run([sys.executable, str(runner), "--root", str(root), "team-snapshot"],
-                                    check=True, capture_output=True, text=True)
+            result = subprocess.run([sys.executable, "-X", "utf8", str(runner), "--root", str(root), "team-snapshot"],
+                                    check=True, capture_output=True, text=True, encoding="utf-8", env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8"})
             snapshot = json.loads(result.stdout)
             if snapshot["project_id"] != str(args.project_id):
                 raise ValueError("Local project UUID does not match Team project")
@@ -137,10 +156,14 @@ def main(argv=None, *, token=None):
         pending.unlink(missing_ok=True)
         print(json.dumps(receipt, ensure_ascii=False))
         return 0
+    except (EOFError, KeyboardInterrupt):
+        print("Publication cancelled", file=sys.stderr)
+        return 130
     except HTTPError as error:
         print(f"Team request failed (HTTP {error.code})", file=sys.stderr)
-    except subprocess.CalledProcessError:
-        print("Core could not read a publishable project snapshot", file=sys.stderr)
+    except subprocess.CalledProcessError as error:
+        detail=(error.stderr or "").strip()[:2000]
+        print("Core 발행 자료를 읽지 못했습니다" + (": " + detail if detail else ""), file=sys.stderr)
     except (ValueError, OSError, URLError) as error:
         print(f"Publication failed: {error}", file=sys.stderr)
     return 1

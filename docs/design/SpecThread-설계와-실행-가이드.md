@@ -1,6 +1,6 @@
 # SpecThread 설계와 실행 가이드
 
-설계 2.0 · 공식 Spec Kit v1.4.0 재현 기준. 이 문서는 사용 순서와 사례를 설명한다. 정책·스키마·Gate의 원본은 [주제별 설계 문서](README.md)에 있으며 이 가이드에 재수록하지 않는다. 설계 선택의 이유는 [결정 기록](DECISIONS.md)에서 확인한다.
+설계 2.1 · 공식 Spec Kit v1.4.0 재현 기준. 이 문서는 사용 순서와 사례를 설명한다. 정책·스키마·Gate의 원본은 [주제별 설계 문서](README.md)에 있으며 이 가이드에 재수록하지 않는다. 설계 선택의 이유는 [결정 기록](DECISIONS.md)에서 확인한다.
 
 ## 작업에 맞는 문서 찾기
 
@@ -84,3 +84,13 @@ sdd-develop은 요청·계약·의존성에 따라 Lightweight/Standard/Strict�
 ## 독립 개발 선택
 
 기본 Direct는 기존 사용 순서를 유지한다. Isolated를 명시적으로 선택하면 같은 세션에서 Work별 사본을 사용하고 준비된 작업을 FIFO로 최신 원본에 검증·반영한다. Git은 사용자가 처리한다. 사본은 보안 권한을 주지 않으며 미확인 Adapter는 진입을 차단한다. [명령·상태·예외 상세](parallel-development.md).
+
+## 파일을 만들지 않는 개발 요청
+
+공통 맥락이 없을 때만 session으로 시작합니다. 대상 Feature의 develop-enter는 요청만 stdin으로 받고, develop-prepare는 실제 영향/위험과 수행한 절차만 받아 기존 검증 정책을 합성합니다. 구현 뒤 develop-finish는 현재 결과를 확인하고 필요한 검사만 실행합니다. 같은 정책·증거를 JSON 파일에 반복 작성하지 않습니다. 직접 입력·승인·실패·Isolated 예외는 [명령 원본](07-agent-runtime.md)을 따릅니다. 기존 버튼 호출 변경은 충분한 L1 동작 검사로 끝낼 수 있으며 필수 네트워크/브라우저 조건이 있을 때만 필요한 수준으로 확장합니다.
+
+## Windows 실행과 작업 관측
+
+PowerShell의 신규 설치/업데이트는 배포 폴더의 `.\specthread.cmd install` / `update`, Team은 `.\specthread-team.cmd install` / `start --http`를 사용합니다. 앱 폴더의 `.\specthread.cmd connect` / `publish`로 연결·발행합니다. Python 3.11 이상인 `python`·`python3`를 확인하며 한글·공백 경로와 자손 UTF-8 전달은 [설치 계약](installation.md)을 따릅니다.
+
+진행 중 작업이 있어도 검증 가능한 완료 기록만 발행할 수 있습니다. 불완전 자료의 제외와 중앙 보존은 [Team](team.md)이 소유합니다. [Monitor](monitor.md)는 요청 목적·요건·실제 검증/절차 시간·수집된 토큰을 보여 주며, Reader·CEO는 사용자가 끌 때까지 유지합니다. 경과 시간에는 대기가 포함되고 관측 토큰은 프로젝트 전체 누적 사용량으로 해석하지 않습니다.

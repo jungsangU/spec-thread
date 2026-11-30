@@ -1,6 +1,6 @@
 # SpecThread 설치 가이드
 
-2026-11-23 · 내려받은 SpecThread 배포 폴더 기준 · macOS/Linux · Spec Kit 1.4.0
+2026-11-30 · 내려받은 SpecThread 배포 폴더 기준 · Windows/macOS/Linux · Spec Kit 1.4.0
 
 **설치는 `install`, 업데이트는 `update` 하나로 처리합니다.** Spec Kit 설치·프로젝트 연동, SpecThread Skill, 버전 동기화와 설치 검사를 내부에서 이어서 실행합니다. JSON 계획이나 승인 해시를 복사할 필요가 없습니다.
 
@@ -9,10 +9,16 @@
 ## 시작 전에
 
 - 사용할 Codex 또는 Claude Code를 준비하고 로그인합니다. AI 앱의 설치·로그인은 사용자가 합니다. 터미널용 Codex CLI가 없어도 Codex 프로젝트 Skill을 설치할 수 있습니다.
-- **Python 3.11 이상**이 필요합니다. `python3`가 구버전이면 설치된 `python3.11` 이상을 찾아 실행합니다. 지원되는 Python이 전혀 없으면 먼저 설치해야 합니다.
+- **Python 3.11 이상**이 필요합니다. Windows는 `python`, macOS/Linux는 `python3`를 사용합니다. `python3`가 구버전이면 설치된 `python3.11` 이상을 찾아 실행합니다. 지원되는 Python이 전혀 없으면 먼저 설치해야 합니다.
 - SpecThread를 GitHub ZIP 또는 Git으로 내려받아 압축을 풉니다. `specthread`, `pyproject.toml`, `src/`가 있는 폴더가 **배포 폴더**입니다. Core를 자동으로 새로 다운로드하지 않습니다.
 - 작업할 앱 프로젝트 폴더를 준비합니다. 새 프로젝트라면 빈 폴더를 만들면 됩니다. 배포 폴더와 앱 폴더는 서로 다릅니다.
 - 첫 실행에는 공식 Spec Kit와 Python 의존 패키지를 받기 위한 인터넷 연결이 필요합니다. uv·전역 specify·전역 sdd-core 설치나 가상환경 활성화는 필요하지 않습니다.
+
+## Windows에서 실행하기
+
+PowerShell에서 배포 폴더를 열고 신규 설치는 `.\specthread.cmd install`, 업데이트는 `.\specthread.cmd update`를 실행합니다. 런처가 `python`, `python3`를 순서대로 확인합니다. 직접 실행하려면 `python -X utf8 specthread install`처럼 Python을 앞에 씁니다. 아래 macOS/Linux 예시의 `python3`는 Windows에서 `python -X utf8`로 바꿀 수 있습니다.
+
+Team은 배포 폴더에서 `.\specthread-team.cmd install` 후 `.\specthread-team.cmd start --http`로 실행합니다. 앱 연결·발행은 **앱 폴더**에서 `.\specthread.cmd connect`와 `.\specthread.cmd publish`를 사용합니다. 파일 확장자 연결 프로그램을 선택할 필요가 없습니다. 설치와 실행 사이에 사용하는 터미널의 언어 설정을 바꿀 필요도 없습니다.
 
 ## 신규 설치
 

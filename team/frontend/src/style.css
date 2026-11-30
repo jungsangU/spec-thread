@@ -71,13 +71,13 @@ h1 { font-size: clamp(1.75rem, 3.2vw, 3rem); line-height: 1.12; font-weight: 780
 .recent .section-heading { padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
 .recent .work-details:last-child { border-bottom: 0; }
 .office-empty { padding-block: .65rem; }
-.actor { position: absolute; display: grid; place-items: center; width: clamp(33px, 7.8cqw, 82px); transform: translate(-50%, -100%); border: 0; padding: 0; background: transparent; transition: left 125ms linear, top 125ms linear; }
+.actor { position: absolute; display: grid; place-items: center; width: clamp(44px, 9.6cqw, 104px); transform: translate(-50%, -100%); border: 0; padding: 0; background: transparent;  }
 .actor:is(:hover, :focus-visible, [aria-pressed=true]) { z-index: 110 !important; }
 .avatar { display: block; width: 56px; height: auto; aspect-ratio: 28/32; image-rendering: pixelated; }
 .actor .avatar { width: 100%; }
 /* Let the painted desk chair cover the seated sprite below the shoulders. */
 .actor[data-behind-chair] .avatar {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, var(--chair-edge) 100%, var(--chair-edge) 58%, 0 58%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, var(--chair-edge) 100%, var(--chair-edge) 67%, 0 67%);
 }
 .label { position: absolute; inset: auto auto 93%; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; max-width: 34cqw; overflow: hidden; border: 1px solid #fff5dc; border-radius: 5px; padding: .22rem .38rem; background: #fcf7e9f5; color: #3f392e; font-size: clamp(.58rem, 1.18cqw, .8rem); font-weight: 750; box-shadow: 0 2px 0 #65472f50; }
 .label small { flex: none; color: #625740; font-size: .85em; font-weight: 620; }
@@ -188,3 +188,26 @@ h1 { font-size: clamp(1.75rem, 3.2vw, 3rem); line-height: 1.12; font-weight: 780
 .nickname-form p { flex-basis: 100%; margin: 0; }
 .person-buttons small { color: var(--muted); font-size: .75rem; }
 .appearance-choices .avatar { width: clamp(62px, 10vw, 88px); }
+
+/* Work surfaces and controls share a quiet, consistent hierarchy. */
+:root { --accent:#245d64; --ink:#20333d; --surface:#ffffff; --wash:#edf4f4; --line:#dbe3e7; --muted:#5f707b; background:#f3f6f8; }
+body { line-height:1.55; }
+button { min-height:38px; border-radius:7px; font-weight:600; box-shadow:none; transition:background-color .12s,border-color .12s; }
+button:disabled { opacity:.55; cursor:default; }
+button[data-slot=button][data-variant=default], button.primary { background:var(--accent); border-color:var(--accent); color:white; }
+button[data-slot=button][data-variant=ghost] { border-color:transparent; background:transparent; }
+button[data-slot=button][data-size=icon] { padding:0; }
+.sidebar { gap:26px; min-height:74px; background:white; }
+.sidebar nav { gap:6px; }
+.sidebar nav button { padding:.55rem .8rem; border-radius:7px; }
+.sidebar nav button[aria-current] { box-shadow:none; background:#e6f0f1; }
+h1 { font-size:clamp(1.65rem,2.6vw,2.45rem); letter-spacing:-.04em; }
+.panel { border-radius:10px; box-shadow:none; }
+.top { padding-bottom:18px; border-bottom:1px solid var(--line); }
+.metrics { background:#234f58; }
+.dashboard-filters,.settings-nav { background:#f8fafb; border-radius:8px; }
+.work-context section,.work-context section+section { background:#f8fafb; border-radius:8px; }
+.person-buttons button { text-align:left; }
+.actor { min-height:0; box-shadow:none; }
+.actor:hover { background:transparent; border-color:transparent; }
+@media(max-width:800px) { .sidebar { gap:12px; flex-wrap:wrap; padding:12px 16px; } .sidebar nav { order:3; width:100%; overflow-x:auto; } .logout { margin-left:auto; } .top { align-items:flex-start; flex-wrap:wrap; } }

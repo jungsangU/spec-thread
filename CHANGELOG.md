@@ -4,9 +4,23 @@
 
 ## 미배포
 
+- Windows Team DB 백업의 fsync 파일 핸들을 쓰기 가능 모드로 열어 설치 마이그레이션·백업 오류를 수정한다. Monitor 원문 미리보기는 LF/CRLF를 보존하고 두 형식의 회귀 검사를 유지한다.
+
+- Windows·Claude 설치/Team/Sync의 Python 후보·공백 경로·UTF-8 자손 실행을 보완하고 PowerShell용 .cmd 진입을 제공한다.
+- 진행 중 작업이 있어도 검증 가능한 완료 기록을 부분 발행한다. 불완전 자료는 제외하고 중앙 누락 삭제를 막는다.
+- Monitor 작업 맥락·실측 시간/토큰과 지속 Reader·CEO 설정, Team 고정 확대 캐릭터·탐색 화면을 개선한다.
+
 - SpecThread Team과 Sync의 독립 설치, Single Publisher 수동 발행, Publication 복원 및 협업 흐름을 추가했다.
 - Core는 선택 개발자 프로필, 프로젝트 영구 UUID, Work Item 시각과 개발 맥락을 기록하고 공식 발행용 읽기 경로를 제공한다. 기존 Gate와 완료 조건을 유지한다.
 - 발행 범위는 사용자 후속 결정에 따라 필수 구조화 정보로 한정했다. 적용 범위와 인수 결과는 [Team 검증 보고서](docs/validation/team-review.md)에 정리했다.
+
+## 2.1
+
+- 사용자 Minor 선택. 결정85~100: Fileless CLI·선택 조회·동일 세션 지식 재사용·최소 산출물·통합 개발 실행을 추가했다.
+- Core 0.7.0은 기존 파일 입력과 공통 검증을 유지하며 argv/stdin, develop-enter/prepare/finish·짧은 단일 Work 저장을 제공한다. 단순 운반 JSON과 내부 integration-completion.json 생성을 제거한다.
+- 기존 프로파일/필수 Gate·승인·같은 Work 증거·Isolated 복구를 유지한다. 의존/설정/실행 환경의 변경과 최소 충분 테스트를 기존 Gate에 연결한다.
+- 최신 Team의 수행자·개발 맥락·원본 Projection/Sync 발행과 Monitor 소비를 보존한다. 기존 파일/완료 이력을 일괄 삭제·재작성하지 않는다.
+- 실제 네이티브·Windows·사내망 파일과 전체 AI 시간/토큰의 미확인 범위는 OPEN-ISSUES와 사용자 작업 결과에서 구분한다. 이 릴리즈는 사용자 Git 태그/Push 없이 게시하지 않는다.
 
 ## 2.0
 

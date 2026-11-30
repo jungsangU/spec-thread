@@ -52,8 +52,7 @@ def migrate_developer_profile(root):
         set_developer_profile(root, profile["id"], profile["name"])
 
 
-def read_plan(path):
-    return mapping(json.loads(path.read_text(encoding="utf-8")), "계획")
+from .inputs import read_plan
 
 
 def write_records(root, records):

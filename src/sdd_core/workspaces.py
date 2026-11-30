@@ -615,11 +615,7 @@ def _integrate_once(root,identifier,plan=None):
         final_item['integration']={'state':'integrated','source_snapshot':preview['source'],
                                    'wait_seconds':registry(root)['items'][identifier].get('wait_seconds',0)}
         write_document(target,'work-items.yaml',document)
-        completion=target/'.specify/integration-completion.json'
-        save(completion,plan['completion'])
-        try:
-            complete_work(target,identifier,completion)
-        finally:completion.unlink(missing_ok=True)
+        complete_work(target,identifier,plan['completion'])
         try:publish(root,identifier,preview['source'],source_manifest=preview['source_manifest'],source_directories=preview['source_directories'])
         except BaseException:
             if (runtime_path(root)/'transaction.json').exists():recover(root)

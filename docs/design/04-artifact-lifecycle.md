@@ -1,6 +1,6 @@
 # 04 Work Item과 개발 흐름
 
-설계 2.0. `sdd-develop`의 실행 순서, 요청별 상태 전이와 실패·재개의 원본이다. 초기 분석 상태와 대상 진입 판정은 [Discovery](03-analysis-standard.md), Feature 자체의 등록·폐기는 [Feature 생명주기](feature-lifecycle.md)에서 정의한다.
+설계 2.1. `sdd-develop`의 실행 순서, 요청별 상태 전이와 실패·재개의 원본이다. 초기 분석 상태와 대상 진입 판정은 [Discovery](03-analysis-standard.md), Feature 자체의 등록·폐기는 [Feature 생명주기](feature-lifecycle.md)에서 정의한다.
 
 ## 입력과 결과
 
@@ -31,7 +31,7 @@ stateDiagram-v2
 2. 요청에 Work Item UUID 하나를 부여하고 선언 Feature를 기록한다. 개발·검증 진입 전에 [필수 Gate 집합](06-verification.md)을 확정한다. `in_progress` 전환에는 develop 단계의 필수 Gate 통과가 필요하다.
 3. Feature별 공식 컨텍스트를 선택하고 확정된 신규 명세 또는 기존 명세를 사용한다. 변경 의도에 맞게 spec·plan을 개정·보완한다. 기존 산출물에는 신규 생성 단계를 무조건 재실행하지 않는다. [공식 연동 계약](spec-kit-integration.md)의 쓰기 전제를 따른다.
 4. 공식 `tasks`로 명세·계획·설계 자료에서 작업을 생성한다. 필요한 `analyze`로 spec·plan·tasks의 누락·중복·충돌을 점검한다. `implement` 지침과 작업 순서에 따라 코드·검증을 작성한다. 적용 가능한 `converge`가 추가 격차를 기록하면 구현·검증을 반복한다.
-5. 요구사항이나 범위가 달라지면 같은 작업의 영향받은 공식 단계로 돌아간다. [영향 분석](05-impact-analysis.md)으로 계약·실제 의존성을 확인한다. 안전한 범위 확대는 `scope-expand ID PLAN.json`의 features(추가 확정 UUID)와 reason으로 기록한다. 기존 선언 범위를 보존하고 확대 후 Gate 집합을 다시 검토한다.
+5. 요구사항이나 범위가 달라지면 같은 작업의 영향받은 공식 단계로 돌아간다. [영향 분석](05-impact-analysis.md)으로 계약·실제 의존성을 확인한다. 안전한 범위 확대는 `scope-expand ID --stdin`의 features(추가 확정 UUID)와 reason으로 기록한다. 기존 선언 범위를 보존하고 확대 후 Gate 집합을 다시 검토한다.
 6. 범위 확정, 관련 공식 단계 완료, 주요 코드·계약 변경과 최종 검증의 단계 경계에서 Baseline·Source Map을 갱신한다. 구조 갱신 실패 시 현재 코드·공식 산출물을 보존하고 완료를 보류한다.
 7. 검증 진입에는 `stage-check ID verify`, 완료 직전에는 `stage-check ID complete`를 사용한다. [필수 Gate·증거 계약](06-verification.md)과 Baseline 갱신을 만족하면 최종 결과를 저장하고 `completed`로 전환한다. 사용자 Git 반영은 [별도 운영 단계](08-git-integration.md)다.
 
@@ -39,7 +39,7 @@ stateDiagram-v2
 
 Codex와 Claude Code에서 `sdd-develop` 또는 `sdd-init`이 새 Work Item을 만들기 전 원본 프로젝트의 담당자 등록을 확인한다. 등록된 담당자가 없으면 “이 프로젝트의 Work Item에 기록할 담당자 이름 또는 닉네임을 입력해 주세요.”라고 화면에 직접 묻고 답변을 저장한 뒤 진행한다. 빈 답 또는 생략은 새 Work Item을 시작하지 않는다. 생성 시 설정된 UUID와 표시 이름을 기록하며, 최초 개발 진입과 완료 시각도 Core가 기록한다.
 
-작업을 시작할 때 `start --context`로 요청 배경·목적·요건·제약을 남긴다. 완료 계획의 `development_context`에는 실제 구현 방식과 결과를 남긴다. Direct는 `complete` 계획에, Isolated는 원본 통합 계획의 `completion`에 둔다. 저장 필드와 기존 프로젝트 호환 범위는 [Baseline 데이터 모델](01-artifact-model.md)을 따른다.
+작업을 시작할 때 `develop-enter --stdin`로 요청 배경·목적·요건·제약을 남긴다. 완료 계획의 `development_context`에는 실제 구현 방식과 결과를 남긴다. Direct는 `develop-finish` 계획에(기존 complete도 호환), Isolated는 원본 통합 계획의 `completion`에 둔다. 저장 필드와 기존 프로젝트 호환 범위는 [Baseline 데이터 모델](01-artifact-model.md)을 따른다.
 
 Team 등록이나 발행 여부와 관계없이 기존 로컬 Gate와 완료 조건을 적용한다. 완료 후 공식 기록을 중앙에 전송하는 절차는 [Team 및 Sync](team.md)를 따른다.
 
@@ -51,7 +51,7 @@ Team 등록이나 발행 여부와 관계없이 기존 로컬 Gate와 완료 조
 
 ## Core 0.5.0 상태 명령 계약
 
-`transition ID in_progress|suspended|failed`를 사용한다. 허용 간선은 위 상태도에 한정된다. pending에서 바로 suspended/failed로, suspended에서 바로 failed/completed로 전환하지 않는다. 상태도의 in_progress 자기 반복은 수정·재검증 루프를 뜻하며 같은 상태로 transition을 저장하는 명령이 아니다. completed는 transition 인자로 받지 않고 `complete ID PLAN.json`으로만 기록한다.
+`transition ID in_progress|suspended|failed`를 사용한다. 허용 간선은 위 상태도에 한정된다. pending에서 바로 suspended/failed로, suspended에서 바로 failed/completed로 전환하지 않는다. 상태도의 in_progress 자기 반복은 수정·재검증 루프를 뜻하며 같은 상태로 transition을 저장하는 명령이 아니다. completed는 transition 인자로 받지 않고 기존 `complete ID --stdin`의 검증으로만 기록한다. 통합 develop-finish도 이를 내부 호출한다.
 
 시작 시 actual_features와 related_work_items는 배열로 기록한다. `--related`는 반복 지정할 수 있고 참조하는 Work Item은 이미 존재해야 한다. 완료 actual_features는 현재 선언 범위의 부분집합이어야 한다. 실제 변경이 선언 범위를 벗어나면 먼저 범위 확대·Gate 재확정을 수행한다. scope_changes에는 from/to/reason을 누적한다. 종료 상태를 포함한 과거 이력을 재작성하지 않는다.
 
@@ -101,3 +101,24 @@ flowchart TD
 ## 개발 모드와 통합 완료
 
 Direct의 기존 상태·완료 계약은 유지한다. Isolated는 같은 Work UUID를 사본에서 진행하고 별도 integration 상태를 가진다. 사본의 필수 절차/PASS 충족은 준비 상태이며 completed가 아니다. 최신 원본의 영향 검토·필요 Gate·저널 반영 성공 때 원본 completed/integrated가 함께 확정된다. 후보에서 일반 complete를 차단한다. 명시적 사본 폐기는 pending도 실패 이력을 남겨 종료할 수 있으나 기존 failed 재개 금지는 유지한다. [병렬 개발](parallel-development.md)에 FIFO·잠금 해제·중단/재개·복구 계약을 둔다.
+
+## 개발 진입·준비·완료의 경량 실행
+
+[Core 0.7 직접 입력](07-agent-runtime.md)의 develop-enter → Agent 의미 분석 → develop-prepare → 실제 개발/최소 충분 테스트 → develop-finish를 기본으로 한다. 세 개의 논리 단위가 추가 승인·Review·Discovery·Isolated 통합 경계를 없애지 않는다. 기존 세부 명령과 Work 상태도는 유지한다. 일반 prepare가 반환한 모드/범위/필수 단계/Gate를 별도 preflight·profile·gates·stage-check로 반복 조회하지 않는다. 세션의 현재 유효한 지식은 다음 Work에도 재사용하지만 다른 Work의 PASS는 승계하지 않는다.
+
+Lightweight의 기존 콜백 버튼은 대상/공통 제약을 확인하고, 유효한 plan을 재사용하며, 실제 변경 spec/tasks·UI 연결과 충분한 기존 L1 동작 검사만 수행한다. 새 plan/research/data-model/checklist/analyze/converge·서버·DB·별도 보고서는 실제 변경/필수 계약이 요구할 때만 추가한다. 새 Micro/Fast 프로파일은 없다. 위험 증가 시 기존 상향/승인·검증 확대가 적용된다.
+
+~~~mermaid
+flowchart TD
+  E["develop-enter: preflight·담당자·pending·대상 위치"] --> A["Agent: 요청·영향·위험의 최소 충분 분석"]
+  A --> P["develop-prepare: 정책·절차·Gate·원자 저장"]
+  P -->|사용자 판단/필수 진입 Gate| B["해당 경계 처리·기존 상태 보존"]
+  B --> P
+  P --> I["실제 구현·관련 산출물 최소 수정"]
+  I --> F["finish: 현재 PASS 재사용·필요 검사만 실행"]
+  F -->|수리 가능 실패| I
+  F -->|Direct 통과| C["기존 complete 검증·completed"]
+  F -->|Isolated| W["기존 원본 FIFO 통합·검증·Journal 후 completed"]
+~~~
+
+중단/오류/강제 종료 때 운반 JSON 정리에 의존하지 않는다. 처음부터 생성하지 않으며 Work·실제 Evidence·저널은 보존한다. 잘못된 입력은 준비 상태를 부분 적용하지 않는다. 새로운 Work 시작을 최근 ID로 추정하거나 실패 상태를 재개하지 않는다. 실제 요청·결과·특이 로직은 Team이 읽는 기존 context에 남긴다.

@@ -202,10 +202,11 @@ def remember_project(cache,target):
 
 
 def main():
-    # Preserve the terminal's encoding but never crash on non-CP949 characters.
-    for stream in (sys.stdout, sys.stderr):
+    # Share UTF-8 with installer, pip, Sync and their descendants.
+    os.environ.update(PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, 'reconfigure'):
-            stream.reconfigure(errors='backslashreplace')
+            stream.reconfigure(encoding='utf-8',errors='backslashreplace')
     parser = argparse.ArgumentParser(description='SpecThread 신규 설치와 업데이트')
     parser.add_argument('command', choices=['install', 'update'])
     parser.add_argument('--project', type=Path)
@@ -220,10 +221,12 @@ def main():
     if args.monitor and args.command != 'install':
         parser.error('Monitor 추가는 specthread install --monitor로 실행하세요.')
     if sys.version_info < (3, 11):
-        for name in ('python3.14', 'python3.13', 'python3.12', 'python3.11'):
+        for name in ('python', 'python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11'):
             candidate = shutil.which(name)
-            if candidate:
-                os.execv(candidate, [candidate, str(Path(__file__).resolve()), *sys.argv[1:]])
+            if candidate and os.path.realpath(candidate)!=os.path.realpath(sys.executable):
+                probe=subprocess.run([candidate,'-X','utf8','-c','import sys;sys.exit(sys.version_info < (3,11))'],capture_output=True)
+                if probe.returncode==0:
+                    return subprocess.call([candidate,'-X','utf8',str(Path(__file__).resolve()),*sys.argv[1:]],env={**os.environ,'PYTHONUTF8':'1','PYTHONIOENCODING':'utf-8'})
         parser.error('Python 3.11 이상을 설치한 뒤 같은 명령을 다시 실행하세요.')
     source = Path(__file__).resolve().parent
     interactive = sys.stdin.isatty() and not args.yes
@@ -306,6 +309,11 @@ def main():
                     os.link(path, app_launcher)
             finally:
                 path.unlink(missing_ok=True)
+    if result==0 and runner.is_file() and f'python = {str(python.absolute())!r}\n' in runner.read_text(encoding='utf-8') and os.name=='nt':
+        command_file=target/'specthread.cmd'
+        if command_file.exists() and (command_file.is_symlink() or command_file.read_bytes()!=app_cmd_bytes(python.absolute())):
+            raise ValueError('기존 specthread.cmd를 보존합니다. 파일을 확인하세요.')
+        command_file.write_bytes(app_cmd_bytes(python.absolute()))
     monitor_launcher = target / ('monitor.cmd' if os.name == 'nt' else 'monitor')
     update_monitor = (result == 0 and args.command == 'update' and args.monitor is not False and monitor_launcher.is_file()
                       and not monitor_launcher.is_symlink()
@@ -321,11 +329,19 @@ APP_LAUNCHER_HEADER = b'#!/usr/bin/env python3\n# SpecThread managed app launche
 
 
 def app_launcher_bytes(python):
-    body = ('import os, sys\nfrom pathlib import Path\n'
+    body = ('import os, sys, subprocess\nfrom pathlib import Path\n'
             'os.chdir(Path(__file__).resolve().parent)\n'
             f'python = {str(python)!r}\n'
-            'os.execv(python, [python, "-I", "-m", "specthread_sync.project", *sys.argv[1:]])\n')
+            'os.environ.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")\n'
+            'raise SystemExit(subprocess.call([python, "-I", "-X", "utf8", "-m", "specthread_sync.project", *sys.argv[1:]], env=os.environ.copy()))\n')
     return APP_LAUNCHER_HEADER + body.encode('utf-8')
+
+
+def app_cmd_bytes(python):
+    # Keep the batch file ASCII: literal Korean cache paths depend on cmd's code page.
+    # The UTF-8 Python launcher reads and invokes the pinned interpreter safely.
+    return (Path(__file__).with_name('specthread.cmd').read_bytes()
+            .replace(b'setlocal', b'rem SpecThread managed app launcher\r\nsetlocal', 1))
 
 
 def app_launcher_is_managed(path):
@@ -339,10 +355,11 @@ def app_launcher_is_managed(path):
     if not data.startswith(APP_LAUNCHER_HEADER):
         return False
     try:
-        python = ast.literal_eval(data.decode('utf-8').splitlines()[5].removeprefix('python = '))
-    except (SyntaxError, ValueError, IndexError):
+        python = ast.literal_eval(next(line.removeprefix('python = ') for line in data.decode('utf-8').splitlines() if line.startswith('python = ')))
+    except (SyntaxError, ValueError, IndexError, StopIteration):
         return False
-    return isinstance(python, str) and data == app_launcher_bytes(python)
+    legacy=APP_LAUNCHER_HEADER+('import os, sys\nfrom pathlib import Path\nos.chdir(Path(__file__).resolve().parent)\n'+f'python = {python!r}\n'+'os.execv(python, [python, "-I", "-m", "specthread_sync.project", *sys.argv[1:]])\n').encode('utf-8')
+    return isinstance(python,str) and data in (app_launcher_bytes(python),legacy)
 
 
 if __name__ == '__main__':

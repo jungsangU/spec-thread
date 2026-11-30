@@ -208,7 +208,7 @@ function renderSessionDetails(data) {
         ...(changedPaths.length ? [sectionBlock("이 세션에서 관측한 변경", changedPaths.slice(0, 8).map((path) =>
           data.git?.files.some((change) => change.path === path) ? routeButton(path, "changes", path) : node("code", path)),
           `${changedPaths.length}개 경로 · 세션 이벤트 기준`)] : []),
-        renameTopic(session), fieldGrid([["현재 관측", activityTitle(session)], ["작업 폴더", linked.directory || session.directory], ["독립 Workspace", data.workspaces?.find((row)=>row.id===session.workspace)?.title || (session.workspace ? "등록 Workspace" : "원본 또는 미확인")], ["연결 Feature", linked.features?.join(" · ") || "미확인"], ["변경 파일", `${files}개`]]),
+        renameTopic(session), fieldGrid([["토큰 사용", usageLabel(session)], ["작업 경과",durationLabel(linked.elapsed_seconds)],["검증 소요",durationLabel(linked.verification_seconds)],["현재 관측", activityTitle(session)], ["작업 폴더", linked.directory || session.directory], ["독립 Workspace", data.workspaces?.find((row)=>row.id===session.workspace)?.title || (session.workspace ? "등록 Workspace" : "원본 또는 미확인")], ["연결 Feature", linked.features?.join(" · ") || "미확인"], ["변경 파일", `${files}개`]]),
         sectionBlock("연결 작업과 검증", [...(linked.work ? [routeButton("연결된 Work Item 보기 →", "work-items", linked.work)] : [line("명시적으로 연결된 Work Item이 없습니다.")]), ...gates]),
         sectionBlock("최근 활동", [timeline], `${events.length}개 관측 · 최신순`),
         details("원본 식별 정보", `identity:${identity(session).key}`, contextLines(session, true).map(line))];
@@ -255,6 +255,8 @@ function renderFeatureDetails(data) {
     }, "등록된 Feature가 없거나 필터에 맞는 항목이 없습니다.", review);
 }
 function workTitle(work, data) {
+  if(work.request_context?.objective)return work.request_context.objective;
+  if(work.development_context?.changes)return work.development_context.changes;
   const linked = data.activity.sessions.find((session) => session.context?.work === work.id);
   if (linked) return sessionTopic(linked);
   const ids = work.actual_features.length ? work.actual_features : work.declared_features;
@@ -284,6 +286,7 @@ function renderWorkDetails(data) {
         const result = gate.historical ? gate.recorded : gate.current;
         const heading = node("div", undefined, "entity-card-heading"); heading.append(node("h3", gate.id), chip(result || "미확인", statusTone(result)));
         block.append(heading, ...(gate.rationale ? [line(gate.rationale)] : []), line(`${gate.required ? "필수" : "선택"} · ${gate.historical ? "종료 당시 기록" : "현재 증거 유효성"}`),
+          ...(gate.test_level ? [line(`테스트 ${gate.test_level} · ${gate.test_reason || "기록된 선택 근거 확인"}`)] : []),
           ...(gate.definition_sources?.length ? [line(`정의 출처 · ${gate.definition_sources.join(" · ")}`)] : []),
           ...(gate.reused_from ? [line("동일 Work Item의 유효 결과 재사용 기록")] : []),
           ...(Number.isFinite(gate.duration_seconds) ? [line(`실제 실행 ${gate.duration_seconds.toFixed(3)}초`)] : []),
@@ -298,6 +301,12 @@ function renderWorkDetails(data) {
           : checks.length ? checks.map(({ id, status }) => line(`${id} · ${status}`))
           : [line(work.gate_issue || "현재 기록에서 우선 확인할 Gate를 식별하지 못했습니다.")]),
         ...linked.map((session) => tint(routeButton(sessionTitle(session), "sessions", identity(session).key), session)),
+        sectionBlock('요청과 실제 진행',[
+          ...Object.entries(work.request_context || {}).map(([key,value])=>line(`${({background:'개발 배경',objective:'목적',requirements:'요구사항',constraints:'제약'})[key] || key} · ${value}`)),
+          fieldGrid([['담당자',work.developer?.name],['작업 경과',durationLabel(work.elapsed_seconds)],['검증 실행 시간',durationLabel(work.verification_seconds)]]),
+          ...Object.entries(work.development_context || {}).map(([key,value])=>line(`${({changes:'변경 내용',outcome:'개발 결과',decisions:'설계 판단',special_logic_changes:'특이 로직',unresolved:'남은 사항'})[key] || key} · ${value}`)),
+          ...Object.entries(work.procedure_seconds || {}).map(([step,seconds])=>line(`${step} · ${durationLabel(seconds)}`)),
+        ]),
         ...(work.verification ? [sectionBlock("검증 프로파일", [chip(work.verification.profile), line(work.verification.reason),
           fieldGrid([["분류·확장 이력", `${work.verification.revisions}회`], ["진행 권한", ({ explicit_user: "구체적 승인 기록", office_ceo: "CEO 위임" })[work.verification.approval_mode] || "최초 요청 범위"]]),
           ...(work.verification.required_steps || []).map((step) => line(`${step} · ${work.verification.steps?.[step] || "미완료"}`))])] : []),

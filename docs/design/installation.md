@@ -1,6 +1,6 @@
 # 신규 설치와 업데이트의 통합 진입점
 
-설계 2.0 · 사용자 요청: 내려받은 배포본에서 install/update 두 명령으로 설치 절차를 끝낸다. 사용자 단계는 [설치 가이드](../SpecThread-설치-매뉴얼.md), 내부 버전 변환·품질 제한은 [버전 동기화](version-sync.md)가 원본이다.
+설계 2.1 · 사용자 요청: 내려받은 배포본에서 install/update 두 명령으로 설치 절차를 끝낸다. 사용자 단계는 [설치 가이드](../SpecThread-설치-매뉴얼.md), 내부 버전 변환·품질 제한은 [버전 동기화](version-sync.md)가 원본이다.
 
 ## 경계와 명령
 
@@ -73,3 +73,7 @@ Core 실행 파일은 기록한 관리 해시와 일치하는 파일만 교체�
 ## Core 0.6.0 모드 설치
 
 신규 대화형 설치는 Direct/Isolated를 선택하고 `--mode direct|isolated`도 받는다. 비대화형 미지정과 기존 설정 없는 업데이트는 Direct가 기본이며 기존 mode/runtime/limits는 보존한다. 활성 Work 중 모드 변경, 활성 Workspace/저널 중 업데이트를 사전 차단한다. 다운로드한 배포본의 install/update 두 명령과 기존 품질·승인 계약은 유지한다. [모드·Runtime 상세](parallel-development.md).
+
+## Windows·PowerShell
+
+Python 3.11 이상의 `python`을 기본으로 사용하고 없거나 구버전이면 `python3`를 시도한다. 배포 폴더에서 `.\specthread.cmd install` / `.\specthread.cmd update`를 실행하면 두 이름을 자동으로 확인한다. 명시적 Python 호출은 `python -X utf8 specthread install` / `update`다. Team은 `.\specthread-team.cmd install` / `start --http`를 사용한다. 설치된 앱 폴더에서는 `.\specthread.cmd connect` / `publish` 또는 `python -X utf8 specthread connect` / `publish`를 사용한다. 확장자 없는 파일을 PowerShell에서 단독 실행해 연결 프로그램을 고르지 않는다. 내부 전용 Python 경로와 모든 인자는 배열로 전달하고 하위·손자 프로세스까지 UTF-8 환경을 상속한다. macOS/Linux의 기존 `python3` 사용은 유지한다.

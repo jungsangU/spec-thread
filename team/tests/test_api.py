@@ -173,3 +173,34 @@ class SyncPayloadTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "probable credential") as error:
             _package_payload({"message": marker})
         self.assertNotIn(marker, str(error.exception))
+
+class PartialPublicationTest(unittest.TestCase):
+    def test_partial_snapshot_does_not_delete_omitted_or_update_immutable_rows(self):
+        from hashlib import sha256
+        project,feature,work,missing=(str(uuid4()) for _ in range(4))
+        rows=[{'kind':'feature','id':feature,'content':{'name':'new draft'}},{'kind':'work_item','id':work,'content':{'untrusted':'changes'}}]
+        server={'head':None,'revision':0,'records':[{'kind':kind,'id':id,'hash':sha256(b'old').hexdigest()} for kind,id in [('feature',feature),('work_item',work),('decision',missing)]]}
+        snapshot={'project_id':project,'records':rows,'partial':True,'only_if_new':[{'kind':'feature','id':feature}]}
+        self.assertEqual(build_package(snapshot,server,None)['changes'],[])
+
+    def test_team_module_entry_point_works_without_inline_code(self):
+        import subprocess,sys
+        result=subprocess.run([sys.executable,'-X','utf8','-m','specthread_team.cli','--help'],capture_output=True,encoding='utf-8',timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('--database',result.stdout)
+
+    def test_piped_secrets_do_not_open_windows_console_or_echo_values(self):
+        import io
+        from contextlib import redirect_stderr
+        from unittest.mock import patch
+        from specthread_sync import cli as sync_cli
+        from specthread_team import cli as team_cli
+        for module in (sync_cli,team_cli):
+            with patch.object(module.sys,'stdin',io.StringIO(' 비밀 값 \r\n')), patch.object(module,'getpass',side_effect=AssertionError('must not read console')), redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(module.prompt_secret('Password: '),' 비밀 값 ')
+                self.assertNotIn('비밀',error.getvalue())
+            with patch.object(module.sys,'stdin',io.StringIO('')), redirect_stderr(io.StringIO()):
+                with self.assertRaises(EOFError):module.prompt_secret('Password: ')
+            terminal=io.StringIO();terminal.isatty=lambda:True
+            with patch.object(module.sys,'stdin',terminal), patch.object(module,'getpass',return_value='hidden') as getpass:
+                self.assertEqual(module.prompt_secret('Password: '),'hidden');getpass.assert_called_once()
