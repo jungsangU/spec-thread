@@ -80,3 +80,20 @@ class WorkTelemetryTest(unittest.TestCase):
                 self.assertEqual(lookup['claude','a']['context']['request']['objective'],'설치 오류 수정')
                 record(root,'claude',event('a',gate_work={'work':new,'phase':None}));record(root,'claude',event('a'))
                 self.assertEqual(read(root)[-1][1]['gate_work']['work'],new)
+
+    def test_single_project_work_is_a_display_topic_without_fabricating_ownership(self):
+        from specthread_monitor.server import connect_sessions
+        topic='관리자 페이지에서 홈 인사말을 수정할 수 있게 한다.'
+        work={'id':'work','status':'in_progress','request_context':{'objective':topic},'declared_features':[],'gates':[]}
+        baseline={'items':[work],'features':[]}
+        sessions=[{'agent':'codex','session':'one','state':'working'}]
+        connect_sessions(baseline,sessions)
+        self.assertEqual(sessions[0]['context']['project_topic'],topic)
+        self.assertIsNone(sessions[0]['context']['work']);self.assertEqual(sessions[0]['context']['gates'],[])
+        sessions.append({'agent':'claude','session':'two','state':'working'})
+        connect_sessions(baseline,sessions)
+        self.assertTrue(all(s['context']['project_topic'] is None for s in sessions))
+        sessions=sessions[:1];baseline['items'].append({**work,'id':'another'})
+        connect_sessions(baseline,sessions);self.assertIsNone(sessions[0]['context']['project_topic'])
+        baseline['items']=[];connect_sessions(baseline,sessions)
+        self.assertIsNone(sessions[0]['context']['project_topic'])

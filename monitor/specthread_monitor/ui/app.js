@@ -75,6 +75,7 @@ function sessionTopic(original, automatic = false) {
   const context = session.context || {};
   if(context.request?.objective)return context.request.objective;
   if(context.outcome?.changes)return context.outcome.changes;
+  if(context.project_topic)return context.project_topic;
   if (context.features?.length) return context.features.join(" · ");
   const activity = context.activity || session.activity;
   if (activity?.gate) return `${activity.gate} 검증`;
@@ -124,6 +125,7 @@ function usageLabel(session) { return session.usage ? `${session.usage.total.toL
 function contextLines(session, detailed = false) {
   const context = session.context || {};
   return [
+    ...(context.project_topic ? ["표시 근거 · 프로젝트의 유일한 진행 작업 (세션 연결 미확인)"] : []),
     ...(context.request?.background ? [`배경 · ${context.request.background}`] : []),
     ...(context.request?.requirements ? [`요건 · ${context.request.requirements}`] : []),
     `경과 ${durationLabel(context.elapsed_seconds)} · 검증 ${durationLabel(context.verification_seconds)} · 토큰 ${usageLabel(session)}`,
@@ -467,6 +469,7 @@ function render(data) {
     const indicator = node("span", "●", "signal");
     indicator.setAttribute("aria-hidden", "true");
     head.append(indicator, document.createTextNode(sessionTitle(session)));
+    head.title=sessionTopic(session);
     if (blocked) card.append(node("span", "사용자 확인 필요", "gate-chip"));
     card.append(head, node("p", activityTitle(session), "session-task"),
       ...contextLines(session).map(line), line(`${session.agent === "codex" ? "Codex" : "Claude Code"} · ${sessionStates[session.state]}`),

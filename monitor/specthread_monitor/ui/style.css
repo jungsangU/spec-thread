@@ -257,3 +257,11 @@ select { font: inherit; color: inherit; background: #26223a; border: 1px solid v
 }
 
 .work-focus{margin:16px 0;display:grid;gap:12px}.focus-work{border-top:1px solid var(--line,#dbe3e7);padding-top:12px}.focus-work h3{margin:0 0 6px}.focus-work p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Keep the complete topic in the DOM/title while fitting it on the placard. */
+.speech-bubble strong { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-card > strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.speech-bubble { pointer-events: auto; }
+
+.session-card { min-width: 0; max-width: 100%; overflow: hidden; }

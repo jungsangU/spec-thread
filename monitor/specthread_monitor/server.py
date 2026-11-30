@@ -104,12 +104,21 @@ def connect_sessions(baseline, sessions):
     """Annotate explicit observations; never infer ownership from concurrent files."""
     works = {item["id"]: item for item in baseline.get("items", [])}
     features = {feature["id"]: feature for feature in baseline.get("features", [])}
+    active_works=[item for item in works.values() if item.get('status')=='in_progress']
+    current_sessions=[session for session in sessions if session.get('state')!='ended']
+    project_topic=None
+    if len(active_works)==1 and len(current_sessions)==1:
+        candidate=active_works[0]
+        project_topic=(candidate.get('request_context',{}).get('objective') or
+                       candidate.get('development_context',{}).get('changes') or
+                       ' · '.join(features[id]['name'] for id in candidate.get('declared_features',[]) if id in features)) or None
     for session in sessions:
         link = session.get("gate_work") or {}
         work = works.get(link.get("work"))
         scope = (work.get("actual_features") or work.get("declared_features") or []) if work else []
         session["context"] = {
             "work": link.get("work"), "directory": session.get("directory"),
+            "project_topic": project_topic if not link.get('work') and session in current_sessions else None,
             "request":work.get("request_context",{}) if work else {},
             "outcome":work.get("development_context",{}) if work else {},
             "status":work.get("status") if work else None,
