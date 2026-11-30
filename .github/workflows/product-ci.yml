@@ -67,6 +67,7 @@ jobs:
       - run: python3 scripts/design-release-notes.py "design-v$(sed -n 's/^# SpecThread 설계 \([0-9.]*\)$/\1/p' docs/design/README.md)"
   team-tests:
     name: Team and Sync tests
+    timeout-minutes: 10
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]

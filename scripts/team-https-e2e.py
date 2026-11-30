@@ -189,4 +189,10 @@ def exercise_server(project_root, project, work, developer, fixture):
 
 
 if __name__ == "__main__":
-    main()
+    import faulthandler
+    # Fail with all thread stacks rather than leaving a stuck platform CI alive.
+    faulthandler.dump_traceback_later(90, exit=True)
+    try:
+        main()
+    finally:
+        faulthandler.cancel_dump_traceback_later()
