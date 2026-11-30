@@ -344,7 +344,8 @@ def project_records(root):
 
 
 def installation(root):
-    paths = [PROJECT, RUNNER]
+    setup_path=".specify/spec-thread-install.json"
+    paths = [PROJECT, RUNNER,setup_path]
     for agent in FOLDERS:
         paths.append(skill_marker(agent))
         paths.extend(skill_path(agent, name) for name in (*ACTIVE, RETIRED))
@@ -353,6 +354,10 @@ def installation(root):
     record = read_marker(root, PROJECT)
     if record is None:
         return None
+    setup=read_marker(root,setup_path) or {}
+    app_validation=setup.get('app_validation',{})
+    app_check=app_validation.get('status') if isinstance(app_validation,dict) else None
+    if app_check not in ('passed','skipped','failed','pending','structure_only'):app_check=None
     quality = record.get("quality", {})
     if not isinstance(quality, dict):
         raise ValueError("잘못된 품질 기록")
@@ -371,7 +376,7 @@ def installation(root):
         installation_status = "MATCH"
     except ERRORS:
         installation_status = "UNVERIFIED"
-    return {"agent": agent if isinstance(agent, str) else None,
+    return {"app_validation":app_check,"agent": agent if isinstance(agent, str) else None,
             "core_version": version if isinstance(version, str) else None,
             "record_integrity": installation_status,
             "quality_available": quality_available, "global_blocked": global_blocked if quality_available else None,

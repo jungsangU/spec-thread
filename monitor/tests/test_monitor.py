@@ -94,6 +94,14 @@ class MonitorTest(unittest.TestCase):
             self.request(server, "/api/diff?path=../outside&staged=0")
         self.assertEqual(error.exception.code, 400)
 
+    def test_installation_skip_status_is_not_reported_as_a_pass(self):
+        (self.root/'.specify').mkdir()
+        install_skills(self.root,'codex')
+        scaffold(self.root)
+        for status in ('skipped','passed','failed','structure_only'):
+            self.write('.specify/spec-thread-install.json',json.dumps({'app_validation':{'status':status}}))
+            self.assertEqual(snapshot(self.root)['installation']['app_validation'],status)
+
     def test_artifact_preview_is_limited_to_known_project_text(self):
         relative = "specs/session/spec.md"
         self.write(relative, "# Preview <script>literal</script>\n")

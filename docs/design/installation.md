@@ -58,7 +58,7 @@ flowchart TD
 
 초기 설치는 공식 Spec Kit가 없으면 `init --here --force --integration AGENT --ignore-agent-tools --non-interactive --script sh`를 실행한다. force는 비어 있지 않은 앱 폴더에 공식 관리 파일을 처음 배치하기 위한 내부 옵션이다. 기존 정상 공식 설치에는 이 초기화를 반복하지 않는다. 기존 등록이 있으면 재사용하거나 공식 integration upgrade를 호출한다. 사용자 수정 공식 파일은 상태 검사로 차단하며 upgrade에 강제 덮어쓰기 옵션을 주지 않는다.
 
-활성 Feature가 있으면 저장한 프로젝트 검사 argv를 사용하거나 실제 검사 명령을 한 번 묻는다. 전역 범위의 실제 소스·테스트 파일을 기존 품질 계획에 포함해 실행하고 입력 변경도 검사한다. Feature가 없는 초기 상태는 Core의 Baseline validate를 실행하며 이를 앱 품질 검증이라고 주장하지 않는다. 검사 실패·설치 파일 누락·수정 충돌은 완료로 보고하지 않는다. 선택한 검사 argv는 실행 전에 설치 설정에 보존하며 실패 재시도에서 앱 검사를 빈 Baseline 검사로 낮추지 않는다. 성공한 경우에만 Core·Spec Kit 설치 버전을 설정에 기록한다.
+활성 Feature가 있으면 명시한 --check를 우선 사용한다. 미지정 시 verification.yaml의 프로젝트·활성 Feature 필수 command Gate가 모든 활성 Feature를 포괄하면 현재 명령을 기본 검사로 재사용한다. 같은 argv는 한 번만 실행하며 기존에 저장한 유효한 추가 검사도 유지한다. 저장된 Flask 서버 실행 명령은 검사로 사용하지 않고 유효한 등록 정책으로 대체한다. 등록 범위가 부족하면 저장된 실제 검사 또는 한 번의 명령 입력으로 확인하며 추측하지 않는다. 등록 정책에서 가져온 명령을 독립된 고정 사본으로 저장하지 않아 이후 정책 변경도 반영한다. 전역 범위의 실제 소스·테스트 파일을 기존 품질 계획에 포함해 실행하고 입력 변경도 검사한다. Feature가 없는 초기 상태는 Core의 Baseline validate를 실행하며 이를 앱 품질 검증이라고 주장하지 않는다. 검사 실패·설치 파일 누락·수정 충돌은 완료로 보고하지 않는다. 선택한 검사 argv는 실행 전에 설치 설정에 보존하며 실패 재시도에서 앱 검사를 빈 Baseline 검사로 낮추지 않는다. 성공한 경우에만 Core·Spec Kit 설치 버전을 설정에 기록한다.
 
 ## 실패·재시도·기존 자료
 
@@ -77,3 +77,9 @@ Core 실행 파일은 기록한 관리 해시와 일치하는 파일만 교체�
 ## Windows·PowerShell
 
 Python 3.11 이상의 `python`을 기본으로 사용하고 없거나 구버전이면 `python3`를 시도한다. 배포 폴더에서 `.\specthread.cmd install` / `.\specthread.cmd update`를 실행하면 두 이름을 자동으로 확인한다. 명시적 Python 호출은 `python -X utf8 specthread install` / `update`다. Team은 `.\specthread-team.cmd install` / `start --http`를 사용한다. 설치된 앱 폴더에서는 `.\specthread.cmd connect` / `publish` 또는 `python -X utf8 specthread connect` / `publish`를 사용한다. 확장자 없는 파일을 PowerShell에서 단독 실행해 연결 프로그램을 고르지 않는다. 내부 전용 Python 경로와 모든 인자는 배열로 전달하고 하위·손자 프로세스까지 UTF-8 환경을 상속한다. macOS/Linux의 기존 `python3` 사용은 유지한다.
+
+## 앱 검사 결과와 명시적 생략
+
+`--check pass`는 update의 명시적인 1회 앱 검사 생략이다. 기본값이나 다음 업데이트의 설정으로 저장하지 않는다. Core·Skill·Baseline 검사와 기존 품질 차단은 유지하며 실제 앱 검사 통과로 기록하지 않는다. 설치 설정 `spec-thread-install.json`의 app_validation은 pending/passed/failed/skipped/structure_only와 출처를 저장한다. 실패 시 성공 설치 버전을 기록하지 않고 품질 차단을 적용한다. 새 프로젝트에 확정 Feature가 없고 앱 검사 명령도 없으면 Baseline 구조 검사만 수행했다고 구분한다. 다음 일반 update는 최신 등록 정책·저장된 유효 검사로 다시 검증한다. Monitor의 설치와 품질 상세에서도 앱 검사 상태를 구분하며 과거 기록이 없으면 미확인으로 표시한다.
+
+설치 검사의 기본 입력은 실제 앱 소스·테스트·템플릿 등 기존 input_files 범위이며 정책을 재사용하면 verification.yaml도 포함한다. 이는 Work Item별 Gate 입력 정의를 자동으로 완성하거나 과거 PASS를 다시 승인하는 기능이 아니다. 개발 중 의존 파일 누락은 기존 Gate 정의·갱신과 재검증 절차에서 보완한다.

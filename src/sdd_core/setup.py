@@ -50,10 +50,71 @@ def input_files(root):
                            and 'SpecThread managed Monitor launcher' in path.read_bytes()[:100].decode(errors='ignore')))
 
 
+class ServerCheckError(ValueError):
+    pass
+
+
+def validate_quality_command(command):
+    from .checks import check_commands
+    check_commands([command])
+    words = command[1:]
+    executable = Path(command[0]).name.lower().removesuffix('.exe')
+    if executable.startswith('python') and len(words) >= 2 and words[:2] == ['-m', 'flask']:
+        executable, words = 'flask', words[2:]
+    if executable == 'flask' and '--help' not in words:
+        # Flask's application options take a value, which may itself be named "run".
+        arguments = iter(words)
+        for argument in arguments:
+            if argument in ('--app', '-A', '--env-file', '-e'):
+                next(arguments, None)
+            elif not argument.startswith('-'):
+                if argument == 'run':
+                    raise ServerCheckError('Flask 서버 실행(flask run)은 종료를 기다리므로 업데이트 검사로 사용할 수 없습니다. '
+                                     '--check에 실행이 끝나는 앱 테스트 또는 빌드 명령을 지정하세요.')
+                break
+
+
+def policy_quality(root, active):
+    """Reuse registered required command Gates; never guess a test runner."""
+    if not (root / '.specify/baseline/verification.yaml').is_file():return None
+    from .verification import registry
+    policy=registry(root,configured=False)
+    if policy['status']!='configured':return None
+    ids={row['id'] for row in active}
+    sections=[('project',policy['project']),*[(id,section) for id,section in policy['features'].items() if id in ids]]
+    commands=[];covered=set()
+    for owner,section in sections:
+        for gate in section['gates']:
+            targets=gate['targets']
+            targets=(ids if owner=='project' else {owner}) if targets=='$scope' else set(targets)&ids
+            if not targets:continue
+            if gate['kind']!='command' or not gate['required']:continue
+            command=gate['command']
+            covered.update(targets)
+            validate_quality_command(command)
+            if command not in commands:commands.append(command)
+    if not commands or covered!=ids:return None
+    # Installation quality covers current application files, including templates;
+    # it is separate from each Work's scoped Gate and its historical PASS.
+    paths=input_files(root)+['.specify/baseline/verification.yaml']
+    return [{'features':[],'paths':paths,'command':command} for command in commands]
+
+
 def select_quality(root, saved, check, ask):
     features = read_records(root, 'features.yaml', 'features')
     active = [row for row in features if row.get('status', 'active') == 'active']
     command = shlex.split(check) if check else saved.get('check')
+    if not check and active:
+        registered=policy_quality(root,active)
+        if command:
+            try:validate_quality_command(command)
+            except ServerCheckError:
+                if registered is None:raise
+                command=None  # A saved server launcher is not a quality check.
+        if registered is not None:
+            if command and command not in [row['command'] for row in registered]:
+                registered.append({'features':[],'paths':registered[0]['paths'],'command':command})
+            return command,registered
     if command is None and active:
         suggestion = ''
         package = root / 'package.json'
@@ -64,21 +125,7 @@ def select_quality(root, saved, check, ask):
         if not command:
             raise ValueError('활성 Feature가 있는 업데이트에는 실제 프로젝트 검사 명령이 필요합니다')
     if command:
-        words = command[1:]
-        executable = Path(command[0]).name.lower().removesuffix('.exe')
-        if executable.startswith('python') and len(words) >= 2 and words[:2] == ['-m', 'flask']:
-            executable, words = 'flask', words[2:]
-        if executable == 'flask' and '--help' not in words:
-            # Flask's application options take a value, which may itself be named "run".
-            arguments = iter(words)
-            for argument in arguments:
-                if argument in ('--app', '-A', '--env-file', '-e'):
-                    next(arguments, None)
-                elif not argument.startswith('-'):
-                    if argument == 'run':
-                        raise ValueError('Flask 서버 실행(flask run)은 종료를 기다리므로 업데이트 검사로 사용할 수 없습니다. '
-                                         '--check에 실행이 끝나는 앱 테스트 또는 빌드 명령을 지정하세요.')
-                    break
+        validate_quality_command(command)
         paths = input_files(root)
         if not paths:
             raise ValueError('프로젝트 검사 입력 파일을 찾지 못했습니다')
@@ -200,11 +247,18 @@ def setup(root, action, agent, *, yes=False, check=None, ask=input, emit=print, 
     plan, outputs, features = plan_sync(root, config, skip_quality=skip_quality, retry_setup=action == 'update')
     # Preserve the selected real check even on failure; retries must not silently
     # downgrade an app quality failure to an empty-Baseline structural check.
-    write_file(root, SETUP, json_bytes({'agent': agent, 'check': command}))
+    write_file(root, SETUP, json_bytes({'agent': agent, 'check': command,'app_validation':{'status':'pending'}}))
     emit('3/3  버전·구조·기존 프로젝트 검사')
     log = io.StringIO()
     with redirect_stderr(log):
         result = apply_sync(root, plan, outputs, features)
+    active_features=any(row.get('status','active')=='active' for row in read_records(root,'features.yaml','features'))
+    check_status=('skipped' if skip_quality else 'passed' if command or active_features else 'structure_only') if result['quality'] in ('passed','skipped') else 'failed'
+    has_policy=any('.specify/baseline/verification.yaml' in row['paths'] for row in quality)
+    check_source=('explicit_skip' if skip_quality else 'saved_and_policy' if command and has_policy else
+                  'saved_or_explicit' if command else 'verification_policy' if active_features else 'baseline')
+    app_validation={'status':check_status,'source':check_source}
+    write_file(root, SETUP, json_bytes({'agent':agent,'check':command,'app_validation':app_validation}))
     if result['quality'] not in ('passed', 'skipped'):
         raise ValueError('업데이트 품질 검사를 통과하지 못했습니다.\n' + log.getvalue()[-4000:])
     validate(root)
@@ -213,18 +267,18 @@ def setup(root, action, agent, *, yes=False, check=None, ask=input, emit=print, 
     if final.get('status') == 'error' or final.get('missing_managed_files', 0) or final.get('modified_managed_files', 0):
         raise ValueError('공식 설치 확인에서 문제가 남아 있습니다. 성공으로 기록하지 않습니다')
     write_file(root, SETUP, json_bytes({'agent': agent, 'core_version': __version__,
-                                       'spec_kit_version': SPEC_KIT, 'check': command}))
+                                       'spec_kit_version': SPEC_KIT, 'check': command,'app_validation':app_validation}))
     from .workspaces import mode
     if selected_mode is not None:mode(root,selected_mode)
     if action == 'update':
         from .work_items import migrate_developer_profile
         migrate_developer_profile(root)
-    emit('완료했습니다. 사용하는 AI의 새 세션을 이 프로젝트에서 열어 주세요.')
+    emit(('설치·업데이트 완료 · 앱 검증 미실행.' if skip_quality else '완료했습니다.')+' 사용하는 AI의 새 세션을 이 프로젝트에서 열어 주세요.')
     if skip_quality:
         emit('Core·Skill·Baseline 검사 완료. 앱 테스트·빌드 검사는 실행하지 않았습니다.')
     emit(('Codex: $sdd-init' if agent == 'codex' else 'Claude Code: /sdd-init') + ' 으로 프로젝트 분석을 시작할 수 있습니다.')
     return {'status': 'complete', 'agent': agent, 'core_version': __version__,
-            'spec_kit_version': SPEC_KIT, 'runner': RUNNER}
+            'spec_kit_version': SPEC_KIT, 'runner': RUNNER,'app_validation':app_validation}
 
 
 def main(argv=None):

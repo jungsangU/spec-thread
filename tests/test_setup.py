@@ -196,6 +196,71 @@ class SetupTest(unittest.TestCase):
         saved = json.loads((self.root / SETUP).read_text())
         self.assertEqual(saved['check'], [sys.executable, 'check.py'])
 
+    def install_registered_check(self):
+        from sdd_core.records import read_document,write_document
+        self.run_setup()
+        identifier='01951d7f-b507-7200-8000-000000000001'
+        spec=self.root/'specs/feature';spec.mkdir(parents=True)
+        for name in ('spec.md','plan.md','tasks.md'):(spec/name).write_text('# Existing intent\n')
+        (self.root/'basis.md').write_text('Existing verification policy\n')
+        (self.root/'check.py').write_text("from pathlib import Path; assert Path('templates/page.html').read_text()=='original'; p=Path('runs.log'); p.write_text((p.read_text() if p.exists() else '')+'run\\n')\n")
+        (self.root/'templates').mkdir();(self.root/'templates/page.html').write_text('original')
+        document=read_document(self.root,'features.yaml')
+        document['features']=[{'id':identifier,'name':'Feature','status':'active','spec_path':'specs/feature','dependencies':[]}]
+        write_document(self.root,'features.yaml',document)
+        command=[sys.executable,'check.py']
+        gate={'id':'existing-tests','rationale':'Existing project check','targets':'$scope','required':True,'mandatory':True,
+              'profiles':['lightweight','standard','strict'],'required_for':['verify'],'kind':'command','command':command,
+              'paths':['check.py'],'evidence':['$execution'],'evidence_requirement':'Real execution log'}
+        policy={'schema_version':1,'status':'configured','reason':'Existing check','basis':['basis.md'],'project':{'gates':[gate]},'features':{}}
+        write_document(self.root,'verification.yaml',policy)
+        return policy,gate
+
+    def test_default_update_reuses_registered_checks_without_prompt_or_duplicates(self):
+        from copy import deepcopy
+        from sdd_core.records import write_document
+        policy,gate=self.install_registered_check()
+        duplicate=deepcopy(gate);duplicate['id']='same-command';policy['project']['gates'].append(duplicate)
+        write_document(self.root,'verification.yaml',policy)
+        result=self.run_setup('update',ask=lambda _:self.fail('registered check should not prompt'))
+        self.assertEqual((self.root/'runs.log').read_text(),'run\n')
+        self.assertEqual(result['app_validation'],{'status':'passed','source':'verification_policy'})
+        saved=json.loads((self.root/SETUP).read_text());self.assertIsNone(saved['check'])
+        self.assertEqual(saved['app_validation'],result['app_validation'])
+
+    def test_registered_default_replaces_saved_server_with_real_check(self):
+        self.install_registered_check()
+        settings=json.loads((self.root/SETUP).read_text());settings['check']=['flask','run']
+        (self.root/SETUP).write_text(json.dumps(settings))
+        result=self.run_setup('update',ask=lambda _:self.fail('registered policy should not prompt'))
+        self.assertEqual(result['app_validation']['source'],'verification_policy')
+        self.assertIsNone(json.loads((self.root/SETUP).read_text())['check'])
+        self.assertEqual((self.root/'runs.log').read_text(),'run\n')
+
+    def test_saved_valid_check_is_preserved_alongside_current_policy(self):
+        self.install_registered_check()
+        (self.root/'extra.py').write_text("from pathlib import Path; Path('extra.log').write_text('passed')\n")
+        settings=json.loads((self.root/SETUP).read_text());settings['check']=[sys.executable,'extra.py']
+        (self.root/SETUP).write_text(json.dumps(settings))
+        result=self.run_setup('update',ask=lambda _:self.fail('should not prompt'))
+        self.assertEqual(result['app_validation']['source'],'saved_and_policy')
+        self.assertEqual((self.root/'extra.log').read_text(),'passed')
+        self.assertEqual((self.root/'runs.log').read_text(),'run\n')
+        self.assertEqual(json.loads((self.root/SETUP).read_text())['check'],[sys.executable,'extra.py'])
+
+    def test_skip_is_explicit_once_and_next_default_runs_policy_and_blocks_failure(self):
+        self.install_registered_check()
+        result=self.run_setup('update',check='pass')
+        self.assertEqual(result['app_validation']['status'],'skipped')
+        self.assertFalse((self.root/'runs.log').exists())
+        # The next normal update executes the real check and detects a broken template.
+        (self.root/'templates/page.html').write_text('broken')
+        with self.assertRaisesRegex(ValueError,'품질 검사'):
+            self.run_setup('update',ask=lambda _:self.fail('registered policy should be used'))
+        saved=json.loads((self.root/SETUP).read_text())
+        self.assertEqual(saved['app_validation']['status'],'failed')
+        self.assertTrue(json.loads((self.root/PROJECT).read_text())['quality']['global_blocked'])
+
     def test_quality_failure_is_not_reported_as_success(self):
         (self.root / 'check.py').write_text('raise SystemExit(3)\n')
         with self.assertRaisesRegex(ValueError, '품질 검사'):
