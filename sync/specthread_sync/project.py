@@ -1,6 +1,5 @@
 """Connect and publish from a local SpecThread app project."""
 import argparse
-from getpass import getpass
 from http.cookiejar import CookieJar
 import json
 import os
@@ -11,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request
 from uuid import UUID, uuid4
 
-from .cli import _opener, _save_pending, main as publish
+from .cli import _opener, _save_pending, prompt_secret, main as publish
 
 
 def connect(team, ca, project_id, label):
@@ -25,7 +24,7 @@ def connect(team, ca, project_id, label):
 
     username = input("Team PM 아이디 [pm]: ").strip() or "pm"
     try:
-        send("/api/session", {"username": username, "password": getpass("Team PM 비밀번호: ")})
+        send("/api/session", {"username": username, "password": prompt_secret("Team PM 비밀번호: ")})
         return send(f"/api/projects/{project_id}/connect-local", {"label": label[:120]})["token"]
     except HTTPError as error:
         messages = {

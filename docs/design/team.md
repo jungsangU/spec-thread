@@ -47,3 +47,5 @@ Core 0.7 직접 입력/통합 명령도 기존 request_context/development_conte
 ## Windows 실행 계약
 
 배포본의 `specthread.cmd`와 `specthread-team.cmd`는 Python 3.11 이상인 `python`, `python3`를 순서대로 시도한다. PowerShell에서는 `python specthread …`, `python specthread-team …` 또는 `.\specthread.cmd …`로 실행해 확장자 연결 프로그램에 의존하지 않는다. Team 전용 Python은 인라인 `-c` 문자열을 재조합하지 않고 `-m specthread_team.cli`와 독립 인자 배열로 실행한다. 공백·한글·인용부호가 있는 인자는 원형을 유지한다. 설치→앱 런처→Sync→Core 및 Team 하위 프로세스는 `-X utf8`, `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`을 전달하고 JSON 출력을 UTF-8로 읽는다. 배치 파일은 ASCII로 두고 한글이 포함된 고정 Python 경로는 UTF-8 Python 런처에서 읽는다.
+
+Windows 콘솔의 비밀번호 입력은 대화형 터미널에서 기존 비표시 입력을 사용한다. 명시적으로 연결된 표준 입력 파이프는 그 스트림에서만 읽고 내용을 출력하지 않는다. 입력이 닫히면 취소하며 별도 콘솔 입력을 무한 대기하지 않는다. 토큰·비밀번호를 명령 인자나 로그에 추가하지 않는다.

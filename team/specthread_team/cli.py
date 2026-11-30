@@ -15,6 +15,16 @@ from .publications import create_storage, write_transaction
 from .schema import ensure_schema, prepare_local_database, upgrade_database
 
 
+def prompt_secret(prompt):
+    if sys.stdin.isatty():
+        return getpass(prompt)
+    print(prompt, end='', file=sys.stderr, flush=True)
+    value = sys.stdin.readline()
+    if not value:
+        raise EOFError('Secret input closed')
+    return value.rstrip('\r\n')
+
+
 def main(argv=None):
     os.environ.update(PYTHONUTF8="1",PYTHONIOENCODING="utf-8")
     for stream in (sys.stdin,sys.stdout,sys.stderr):
@@ -72,13 +82,13 @@ def main(argv=None):
         return 0
     try:
         while True:
-            password = getpass("PM 비밀번호 (4~512자): ")
+            password = prompt_secret("PM 비밀번호 (4~512자): ")
             try:
                 validate_password(password)
             except ValueError as error:
                 print(f"{error} 다시 입력해 주세요.", file=sys.stderr)
                 continue
-            if getpass("PM 비밀번호 확인: ") == password:
+            if prompt_secret("PM 비밀번호 확인: ") == password:
                 break
             print("비밀번호 확인이 일치하지 않습니다. 처음부터 다시 입력해 주세요.", file=sys.stderr)
     except (EOFError, KeyboardInterrupt):

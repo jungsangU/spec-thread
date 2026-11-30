@@ -16,6 +16,19 @@ from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Requ
 from uuid import UUID, uuid4
 
 
+def prompt_secret(prompt):
+    # Windows getpass reads the console even when stdin is a redirected pipe.
+    # Read an explicitly supplied pipe without echoing its contents or waiting
+    # for a second, unrelated console; interactive terminals retain no-echo input.
+    if sys.stdin.isatty():
+        return getpass(prompt)
+    print(prompt, end='', file=sys.stderr, flush=True)
+    value = sys.stdin.readline()
+    if not value:
+        raise EOFError('Secret input closed')
+    return value.rstrip('\r\n')
+
+
 class RejectRedirect(HTTPRedirectHandler):
     def redirect_request(self, *_args, **_kwargs):
         return None
@@ -117,7 +130,7 @@ def main(argv=None, *, token=None):
         if args.token_file and args.token_file.resolve().is_relative_to(root):
             raise ValueError("The token file must be outside the project")
         if token is None:
-            token = args.token_file.read_text(encoding="utf-8").strip() if args.token_file else getpass("Publisher token: ")
+            token = args.token_file.read_text(encoding="utf-8").strip() if args.token_file else prompt_secret("Publisher token: ")
         if not token:
             raise ValueError("Publisher token is empty")
         if pending.exists():
@@ -143,6 +156,9 @@ def main(argv=None, *, token=None):
         pending.unlink(missing_ok=True)
         print(json.dumps(receipt, ensure_ascii=False))
         return 0
+    except (EOFError, KeyboardInterrupt):
+        print("Publication cancelled", file=sys.stderr)
+        return 130
     except HTTPError as error:
         print(f"Team request failed (HTTP {error.code})", file=sys.stderr)
     except subprocess.CalledProcessError as error:
