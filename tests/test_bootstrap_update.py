@@ -14,6 +14,9 @@ from unittest.mock import patch
 
 class BootstrapUpdateTest(unittest.TestCase):
     def setUp(self):
+        # The executable launcher adds its source directory for --all. Restore
+        # test-local imports so spawned tests use the same installed Core.
+        self.enterContext(patch.object(sys, 'path', sys.path.copy()))
         self.module = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'specthread'))
 
     def legacy(self, python):
