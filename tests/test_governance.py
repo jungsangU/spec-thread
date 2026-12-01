@@ -28,6 +28,18 @@ class GovernanceTest(unittest.TestCase):
             self.assertEqual(run(self.root,id,plan)['status'],'completed')
         self.assertEqual(before,(self.root/'.specify/baseline/work-items.yaml').read_bytes())
 
+    def test_basis_prose_and_empty_files_still_block_without_running_checks(self):
+        id=self.enter();plan=self.plan()
+        (self.root/'empty.txt').write_text('',encoding='utf-8')
+        before=(self.root/'.specify/baseline/work-items.yaml').read_bytes()
+        for basis in ('app.py implementation explanation','empty.txt'):
+            with self.subTest(basis=basis):
+                plan['preparation']['profile']['basis']=[basis]
+                with patch('sdd_core.gates.run_checks',side_effect=AssertionError('Invalid basis must not execute checks')):
+                    result=run(self.root,id,plan)
+                    self.assertEqual(result['status'],'blocked',result)
+                self.assertEqual(before,(self.root/'.specify/baseline/work-items.yaml').read_bytes())
+
     def test_prepare_and_procedure_replay_no_history_growth_or_new_work(self):
         id=self.enter();plan=self.plan();plan.pop('completion');plan['procedures'].pop('implement')
         self.assertEqual(run(self.root,id,plan)['next_action'],'official_work')
@@ -343,6 +355,10 @@ class GovernanceTest(unittest.TestCase):
         code,out,error=self.invoke('develop-enter',A,'--agent','codex','--stdin',data={'objective':'Actual scoped request'})
         self.assertEqual(code,0,error);entry=json.loads(out)
         self.assertEqual(entry['input_contract']['preparation']['profile'],describe()['input']['preparation']['profile'])
+        contract=entry['input_contract']['preparation']['profile']
+        self.assertEqual(contract['basis'],['app.py'])
+        self.assertIn('files must exist and be nonempty',entry['contract_notes']['basis_contract'])
+        self.assertIn('never basis',entry['contract_notes']['basis_contract'])
         self.assertIn('reviews',entry['contract_notes']['optional_fields'])
         self.assertIn('gates',entry['contract_notes']['optional_fields'][0])
         self.assertEqual(entry['contract_notes']['full_contract'],'describe develop-run')

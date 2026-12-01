@@ -161,6 +161,9 @@ LEGACY_HASHES['sdd-develop'].add('18d7412a10b07dc89492c6fccdec634d517fe5e8710e49
 # Managed entry before focused contracts and recorded completion proof.
 LEGACY_HASHES['sdd-develop'].add('d99e9882255f3addcd67907d42728456bfc8a48923cdd4465135345c8f02c57e')
 
+# Managed entry before evidence-path and Gate-first guidance.
+LEGACY_HASHES['sdd-develop'].add('25df5711ac6e0a974d333e8520af92106fd6435cbaa30e20870d7a34d78cd080')
+
 def bundle():
     resource = files("sdd_core").joinpath("skills")
     conversation = resource.joinpath("_conversation.md").read_bytes()

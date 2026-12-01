@@ -34,7 +34,7 @@ def entry_contract(root):
     if read_document(root,'verification.yaml')['status']!='configured':
         inputs['policy']=deepcopy(full['input']['policy']);required.append('policy')
     return {'required_input':required,'input_contract':inputs,
-            'contract_notes':{'risk_rule':full['risk_rule'],'constraints':full['constraints'],
+            'contract_notes':{'basis_contract':full['basis_contract'],'risk_rule':full['risk_rule'],'constraints':full['constraints'],
                               'optional_fields':['preparation.gates','reviews','completion','source_changes','analysis','scope','adapter','integration'],
                               'full_contract':'describe develop-run'}}
 

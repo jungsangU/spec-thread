@@ -30,7 +30,8 @@ def describe(command='develop-run'):
                 'constraints':['No automatic hash refresh or READY/PASS','complete still requires every active Feature report','Preserve actual unanalysed scope; no downgrade to bypass checks']}
     return {'command':'develop-run WORK_ID --stdin [--confirm HASH]',
             'purpose':'Run all ready deterministic governance; return only for actual agent/user work.',
-            'input':{'preparation':{'profile':{'reason':'semantic classification','basis':['actual local evidence'],
+            'basis_contract':'Nonempty actual project-relative evidence file references, optionally path#section; files must exist and be nonempty. Put prose in reason/findings, never basis; app.py is illustrative, use inspected project files.',
+            'input':{'preparation':{'profile':{'reason':'semantic classification','basis':['app.py'],
                         'findings':[{'assessment':'SAFE|UNKNOWN|CONFLICT','evidence':'actual reasoning'}],
                         'risks':{name:'required boolean' for name in verification.RISKS},
                         'profile':'optional chosen profile; Core enforces risk floor and monotonicity','uncertain':'optional actual important uncertainty boolean',
