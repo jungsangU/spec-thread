@@ -1,3 +1,4 @@
+import os
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -29,12 +30,13 @@ def run_checks(root, checks):
         with execution(root, command) as env:
             actual=command
             if env is not None:
-                import os,secrets,sys,json
+                import secrets,sys,json
                 from pathlib import Path
                 from .processes import identity
                 lease=Path(env['TMPDIR'])/('process-'+secrets.token_hex(16)+'.json')
                 actual=[sys.executable,str(Path(__file__).with_name('processes.py')),json.dumps(identity(os.getpid())),str(lease),*command]
-            process = subprocess.run(actual, cwd=root, env=env, capture_output=True, text=True, errors="replace")
+            process = subprocess.run(actual, cwd=root, env={**(os.environ if env is None else env), "PYTHONUTF8":"1", "PYTHONIOENCODING":"utf-8"},
+                                     capture_output=True, text=True, encoding="utf-8", errors="replace")
         result = {"command": command, "exit_code": process.returncode,
                   "stdout": process.stdout, "stderr": process.stderr,
                   "started_at": started_at, "duration_seconds": time.perf_counter() - started}

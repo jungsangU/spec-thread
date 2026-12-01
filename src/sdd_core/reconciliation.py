@@ -137,17 +137,21 @@ def apply(root, preview, identifier):
 
 def _apply(root, preview, identifier):
     # The caller has recomputed the preview and checked its approval hash.
+    from .work_items import capture_developer, work_timestamp
+
     work = read_document(root, 'work-items.yaml')
     if identifier in {x['id'] for x in work['work_items']} | {
         x['id'] for x in read_document(root, 'features.yaml')['features']
     }:
         raise ValueError('정합화 Work Item UUID 중복')
     item = {'id': identifier, 'kind': 'reconciliation', 'status': 'in_progress',
+            'started_at': work_timestamp(),
             'declared_features': preview['features'], 'actual_features': [], 'related_work_items': [],
             'reconciliation': {'approval_hash': content_hash(preview), 'base': preview['base'],
                                'inputs': preview['inputs'], 'reason': preview['reason'],
                                'findings': preview['findings'],
                                'changes': {p: content_hash(v) for p, v in preview['writes'].items()}}}
+    capture_developer(root, item)
     work['work_items'].append(item)
     write_document(root, 'work-items.yaml', work)
     try:

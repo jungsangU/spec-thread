@@ -208,7 +208,27 @@ function renderSessionDetails(data) {
         ...(changedPaths.length ? [sectionBlock("이 세션에서 관측한 변경", changedPaths.slice(0, 8).map((path) =>
           data.git?.files.some((change) => change.path === path) ? routeButton(path, "changes", path) : node("code", path)),
           `${changedPaths.length}개 경로 · 세션 이벤트 기준`)] : []),
-        renameTopic(session), fieldGrid([["현재 관측", activityTitle(session)], ["작업 폴더", linked.directory || session.directory], ["독립 Workspace", data.workspaces?.find((row)=>row.id===session.workspace)?.title || (session.workspace ? "등록 Workspace" : "원본 또는 미확인")], ["연결 Feature", linked.features?.join(" · ") || "미확인"], ["변경 파일", `${files}개`]]),
+        renameTopic(session), fieldGrid([["토큰 사용", usageLabel(session)], ["작업 경과",durationLabel(linked.elapsed_seconds)],["검증 소요",durationLabel(linked.verification_seconds)],["현재 관측", activityTitle(session)], ["작업 폴더", linked.directory || session.directory], ["독립 Workspace", data.workspaces?.find((row)=>row.id===session.workspace)?.title || (session.workspace ? "등록 Workspace" : "원본 또는 미확인")], ["연결 Feature", linked.features?.join(" · ") || "미확인"], ["변경 파일", `${files}개`]]),
+        sectionBlock("사용량 구성 · 제공자 관측", [fieldGrid([
+          ["입력", session.usage?.input?.toLocaleString() ?? "미제공"],
+          ["출력", session.usage?.output?.toLocaleString() ?? "미제공"],
+          ["캐시 적중 입력", session.usage?.cache_read?.toLocaleString() ?? "미제공"],
+          ["캐시 생성", session.usage?.cache_write?.toLocaleString() ?? "미제공"],
+          ["추론", session.usage?.reasoning?.toLocaleString() ?? "미제공"],
+          ["모델별 구분", "측정 불가 · 연결 정보 미제공"]
+        ])], session.usage ? (session.agent === "codex" ? "캐시 적중은 입력에, 추론은 출력에 포함 · 중복 합산하지 않음" : "캐시 적중·생성은 일반 입력과 별도 · 미제공 항목은 관측 합계에서 제외") : "제공자 사용량 미수집"),
+        sectionBlock("Work·단계 사용량 · 연결된 관측 구간만", (session.usage_scopes || []).length
+          ? session.usage_scopes.map(row => line(`${row.work} · ${row.phase || '단계 미확인'} · ${row.total?.toLocaleString() ?? '측정 불가'} tokens`))
+          : [line("연속 사용량과 명시적 작업·단계 연결이 없어 측정 불가합니다. 세션 총량을 임의 배분하지 않습니다.")],
+          "최대 8개 관측 범위 · 미연결/전환/수집 중단 구간 제외 · 전체 Work 누적과 다름"),
+        sectionBlock("실행 관측 · 모델 호출과 구분", [fieldGrid([
+          ["Read 완료 관측", session.execution_metrics?.read_calls?.toLocaleString() ?? "미수집"],
+          ["Bash·명령 완료 관측", session.execution_metrics?.bash_calls?.toLocaleString() ?? "미수집"],
+          ["Core CLI 관측", session.execution_metrics?.core_calls?.toLocaleString() ?? "미수집"],
+          ["사용자 턴 시작 관측", session.execution_metrics?.user_turns?.toLocaleString() ?? "미수집"],
+          ["서브에이전트 도구 완료 관측", session.execution_metrics?.subagent_calls?.toLocaleString() ?? "미수집"],
+          ["실제 모델 호출·평균 입력·압축", "측정 불가 · 연결 수치 미제공"]
+        ])], "명시 Hook 관측분이며 모델 호출·에이전트 전체 턴·프로젝트 생애 누적과 다릅니다."),
         sectionBlock("연결 작업과 검증", [...(linked.work ? [routeButton("연결된 Work Item 보기 →", "work-items", linked.work)] : [line("명시적으로 연결된 Work Item이 없습니다.")]), ...gates]),
         sectionBlock("최근 활동", [timeline], `${events.length}개 관측 · 최신순`),
         details("원본 식별 정보", `identity:${identity(session).key}`, contextLines(session, true).map(line))];
@@ -255,6 +275,8 @@ function renderFeatureDetails(data) {
     }, "등록된 Feature가 없거나 필터에 맞는 항목이 없습니다.", review);
 }
 function workTitle(work, data) {
+  if(work.request_context?.objective)return work.request_context.objective;
+  if(work.development_context?.changes)return work.development_context.changes;
   const linked = data.activity.sessions.find((session) => session.context?.work === work.id);
   if (linked) return sessionTopic(linked);
   const ids = work.actual_features.length ? work.actual_features : work.declared_features;
@@ -284,6 +306,7 @@ function renderWorkDetails(data) {
         const result = gate.historical ? gate.recorded : gate.current;
         const heading = node("div", undefined, "entity-card-heading"); heading.append(node("h3", gate.id), chip(result || "미확인", statusTone(result)));
         block.append(heading, ...(gate.rationale ? [line(gate.rationale)] : []), line(`${gate.required ? "필수" : "선택"} · ${gate.historical ? "종료 당시 기록" : "현재 증거 유효성"}`),
+          ...(gate.test_level ? [line(`테스트 ${gate.test_level} · ${gate.test_reason || "기록된 선택 근거 확인"}`)] : []),
           ...(gate.definition_sources?.length ? [line(`정의 출처 · ${gate.definition_sources.join(" · ")}`)] : []),
           ...(gate.reused_from ? [line("동일 Work Item의 유효 결과 재사용 기록")] : []),
           ...(Number.isFinite(gate.duration_seconds) ? [line(`실제 실행 ${gate.duration_seconds.toFixed(3)}초`)] : []),
@@ -297,7 +320,18 @@ function renderWorkDetails(data) {
           ? [line("종료 상태입니다. 아래 Gate에서 종료 당시 증거를 확인할 수 있습니다.")]
           : checks.length ? checks.map(({ id, status }) => line(`${id} · ${status}`))
           : [line(work.gate_issue || "현재 기록에서 우선 확인할 Gate를 식별하지 못했습니다.")]),
+        sectionBlock("Core 진행 기록", (data.activity.governance_events || []).filter(row => row.work === work.id).slice(-6).reverse().map(row => {
+          const actions={semantic_assessment:"요구·위험 판단",semantic_analysis_recheck:"분석 변경 재확인",semantic_verification_policy:"검증 방법 판단",official_work:"공식 작업",semantic_review:"의미 검토",user_approval:"사용자 승인",workspace_entry:"작업 대상 확인",semantic_integration:"통합 영향 검토",repair:"원인 수정",report:"결과 보고",implementation_or_semantic_verification:"구현·의미 검증",gate_evaluation:"Gate 판단",gate_reuse:"기존 결과 재사용",gate_execute:"검사 수행",gate_review_recorded:"검토 결과 기록",gate_blocked_unchanged_failure:"동일 실패 재실행 차단"};
+          const states={action_required:"판단 필요",blocked:"진행 차단",completed:"완료",checking:"판정 시작 관측"};
+          return line(`${states[row.status] || row.status} · ${row.gate || actions[row.action] || '현재 결과 확인'}${row.gate ? ' · '+(actions[row.action] || '결과 확인') : ''}`);
+        }), "실제 Core 관측 이력 · 프로세스 생존이나 모델 호출로 추정하지 않음"),
         ...linked.map((session) => tint(routeButton(sessionTitle(session), "sessions", identity(session).key), session)),
+        sectionBlock('요청과 실제 진행',[
+          ...Object.entries(work.request_context || {}).map(([key,value])=>line(`${({background:'개발 배경',objective:'목적',requirements:'요구사항',constraints:'제약'})[key] || key} · ${value}`)),
+          fieldGrid([['담당자',work.developer?.name],['작업 경과',durationLabel(work.elapsed_seconds)],['검증 실행 시간',durationLabel(work.verification_seconds)]]),
+          ...Object.entries(work.development_context || {}).map(([key,value])=>line(`${({changes:'변경 내용',outcome:'개발 결과',decisions:'설계 판단',special_logic_changes:'특이 로직',unresolved:'남은 사항'})[key] || key} · ${value}`)),
+          ...Object.entries(work.procedure_seconds || {}).map(([step,seconds])=>line(`${step} · ${durationLabel(seconds)}`)),
+        ]),
         ...(work.verification ? [sectionBlock("검증 프로파일", [chip(work.verification.profile), line(work.verification.reason),
           fieldGrid([["분류·확장 이력", `${work.verification.revisions}회`], ["진행 권한", ({ explicit_user: "구체적 승인 기록", office_ceo: "CEO 위임" })[work.verification.approval_mode] || "최초 요청 범위"]]),
           ...(work.verification.required_steps || []).map((step) => line(`${step} · ${work.verification.steps?.[step] || "미완료"}`))])] : []),
@@ -384,7 +418,7 @@ function renderPipelineDetails(data, actions) {
     { id: "specs", title: "명세와 태스크", note: `${metrics.tasks_done}/${metrics.tasks_total} 태스크`, content: () => [fieldGrid([["태스크 완료", `${metrics.tasks_done} / ${metrics.tasks_total}`], ["태스크 미확인 Feature", `${metrics.tasks_unavailable || 0}개`]]), routeButton("공식 산출물 보기 →", "artifacts"), routeButton("Feature별 진척 보기 →", "features")] },
     { id: "work", title: "개발 작업", note: `${metrics.work_completed}/${metrics.work_total} 완료`, content: () => [fieldGrid(workStates.map(([state, title]) => [title, `${metrics.work_counts?.[state] || 0}개`])), routeButton("Work Item과 영향 범위 보기 →", "work-items")] },
     { id: "verification", title: "검증과 증거", note: `현재 PASS ${metrics.required_pass}`, content: () => [fieldGrid([["필수 Gate 전체", `${metrics.required_total}개`], ["현재 유효 PASS", `${metrics.required_pass}개`], ["종료 당시 PASS", `${metrics.historical_pass || 0}개`], ["현재 유효성 미확인", `${metrics.gate_unknown || 0}개`]]), routeButton("검증 Gate와 증거 보기 →", "work-items"), line("이력 PASS는 현재 파일을 재검증한 결과와 구분합니다.")] },
-    { id: "installation", title: "설치와 품질", note: installation?.record_integrity || "미확인", content: () => [fieldGrid([["Core 버전", installation?.core_version], ["Skill·runner 해시", installation?.record_integrity], ["품질 제한", installation?.quality_available ? installation.global_blocked ? "전역 차단" : installation.restricted_features.join(" · ") || "없음" : "미확인"]]), line("설치 변경과 검증 실행은 Monitor에서 수행하지 않습니다.")] },
+    { id: "installation", title: "설치와 품질", note: installation?.record_integrity || "미확인", content: () => [fieldGrid([["앱 설치 검사", ({passed:"실행 통과",skipped:"미실행 · 명시적 생략",failed:"실패",pending:"검사 미완료",structure_only:"Baseline 구조 검사만 수행"})[installation?.app_validation] || "기록 없음 · 미확인"], ["Core 버전", installation?.core_version], ["Skill·runner 해시", installation?.record_integrity], ["품질 제한", installation?.quality_available ? installation.global_blocked ? "전역 차단" : installation.restricted_features.join(" · ") || "없음" : "미확인"]]), line("설치 변경과 검증 실행은 Monitor에서 수행하지 않습니다.")] },
   ];
   picker("pipeline", "pipeline-data", stages, [], (stage) => ({ id: stage.id, title: stage.title, subtitle: stage.note, status: "stage", badge: "근거 보기" }),
     (stage) => [detailHeader(stage.title, "프로젝트 기록에 근거한 단계별 현황"),

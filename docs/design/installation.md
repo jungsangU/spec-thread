@@ -1,6 +1,6 @@
 # 신규 설치와 업데이트의 통합 진입점
 
-설계 2.0 · 사용자 요청: 내려받은 배포본에서 install/update 두 명령으로 설치 절차를 끝낸다. 사용자 단계는 [설치 가이드](../SpecThread-설치-매뉴얼.md), 내부 버전 변환·품질 제한은 [버전 동기화](version-sync.md)가 원본이다.
+설계 3.0 · 사용자 요청: 내려받은 배포본에서 install/update 두 명령으로 설치 절차를 끝낸다. 사용자 단계는 [설치 가이드](../SpecThread-설치-매뉴얼.md), 내부 버전 변환·품질 제한은 [버전 동기화](version-sync.md)가 원본이다.
 
 ## 경계와 명령
 
@@ -23,6 +23,8 @@
 
 
 pip의 SSL 오류 이후 사용자가 동의하면 기본 PyPI 호스트인 pypi.org와 files.pythonhosted.org의 인증서 검사를 건너뛰고 다운로드를 한 번 다시 시도한다. `--ssl-trust`로 처음부터 지정하거나 비대화형으로 다시 실행할 수 있다. 해당 설정은 이 설치의 pip 프로세스에만 적용한다.
+
+Team의 로컬 설치는 기본적으로 `--ssl-trust`를 적용한다. 설치 중 pip가 pypi.org와 files.pythonhosted.org의 인증서 검사를 건너뛴다. 검사하려면 `python3 specthread-team install --no-ssl-trust`를 실행한다.
 
 출력은 공식 Spec Kit 프로젝트 연동, Harness 네이티브 Skill, 기존 Project·Skill 버전 표식, Baseline 일곱 파일과 프로젝트 실행 파일·설치 설정이다. 새 설치는 아직 분석되지 않은 빈 Baseline을 만들며 UUID·READY·PASS를 추정하지 않는다. 업데이트는 기존 기록을 유지한다.
 
@@ -56,13 +58,15 @@ flowchart TD
 
 초기 설치는 공식 Spec Kit가 없으면 `init --here --force --integration AGENT --ignore-agent-tools --non-interactive --script sh`를 실행한다. force는 비어 있지 않은 앱 폴더에 공식 관리 파일을 처음 배치하기 위한 내부 옵션이다. 기존 정상 공식 설치에는 이 초기화를 반복하지 않는다. 기존 등록이 있으면 재사용하거나 공식 integration upgrade를 호출한다. 사용자 수정 공식 파일은 상태 검사로 차단하며 upgrade에 강제 덮어쓰기 옵션을 주지 않는다.
 
-활성 Feature가 있으면 저장한 프로젝트 검사 argv를 사용하거나 실제 검사 명령을 한 번 묻는다. 전역 범위의 실제 소스·테스트 파일을 기존 품질 계획에 포함해 실행하고 입력 변경도 검사한다. Feature가 없는 초기 상태는 Core의 Baseline validate를 실행하며 이를 앱 품질 검증이라고 주장하지 않는다. 검사 실패·설치 파일 누락·수정 충돌은 완료로 보고하지 않는다. 선택한 검사 argv는 실행 전에 설치 설정에 보존하며 실패 재시도에서 앱 검사를 빈 Baseline 검사로 낮추지 않는다. 성공한 경우에만 Core·Spec Kit 설치 버전을 설정에 기록한다.
+활성 Feature가 있으면 명시한 --check를 우선 사용한다. 미지정 시 verification.yaml의 프로젝트·활성 Feature 필수 command Gate가 모든 활성 Feature를 포괄하면 현재 명령을 기본 검사로 재사용한다. 같은 argv는 한 번만 실행하며 기존에 저장한 유효한 추가 검사도 유지한다. 저장된 Flask 서버 실행 명령은 검사로 사용하지 않고 유효한 등록 정책으로 대체한다. 등록 범위가 부족하면 저장된 실제 검사 또는 한 번의 명령 입력으로 확인하며 추측하지 않는다. 등록 정책에서 가져온 명령을 독립된 고정 사본으로 저장하지 않아 이후 정책 변경도 반영한다. 전역 범위의 실제 소스·테스트 파일을 기존 품질 계획에 포함해 실행하고 입력 변경도 검사한다. Feature가 없는 초기 상태는 Core의 Baseline validate를 실행하며 이를 앱 품질 검증이라고 주장하지 않는다. 검사 실패·설치 파일 누락·수정 충돌은 완료로 보고하지 않는다. 선택한 검사 argv는 실행 전에 설치 설정에 보존하며 실패 재시도에서 앱 검사를 빈 Baseline 검사로 낮추지 않는다. 성공한 경우에만 Core·Spec Kit 설치 버전을 설정에 기록한다.
 
 ## 실패·재시도·기존 자료
 
 프로젝트 변경 전에 취소하면 앱을 쓰지 않는다. 전용 환경 준비 실패는 완료 표식을 쓰지 않고 로그를 남긴다. 프로젝트 적용 이후 실패는 단계와 부분 변경을 보고하며 자동 Git 원복·부분 복구·실패 마이그레이션 재개를 제공하지 않는다. 사용자가 파일과 설치 상태를 확인·원복하고 같은 update 명령으로 처음부터 검증한다.
 
 Core 실행 파일은 기록한 관리 해시와 일치하는 파일만 교체한다. 기존 Project에 실행 파일이 없으면 추가하며 사용자 수정본은 덮어쓰지 않는다. 설치된 Native Skill의 Core 명령은 `python3 .specify/sdd-core ...`를 사용해 새 AI 세션에서도 PATH와 활성 venv를 가정하지 않는다. 공식 Skill은 공식 설치본을 유지한다.
+
+앱의 `specthread` 실행기는 알려진 구형 execv 형식과 현재 subprocess 형식을 인식한다. UTF-8 BOM·LF/CRLF·알려진 python/python3 shebang 차이만 정규화하고 본문은 알려진 생성 형식과 일치해야 교체한다. 다른 명령·추가 사용자 수정·심볼릭 링크는 계속 보존한다. 배포 설치기는 Core 단계의 최종 안내를 유예하고 앱 실행기 갱신과 선택/기존 Monitor 설치·업데이트까지 성공한 뒤에만 전체 완료와 sdd-init 안내를 출력한다. 후속 단계 실패를 전체 성공으로 표시하지 않으며 Core 단독 setup 호출은 자체 완료 안내를 유지한다.
 
 설치·업데이트의 Python 자식 프로세스와 Spec Kit 출력은 UTF-8로 통일하며 JSON 파일도 UTF-8로 읽는다. CP949 터미널의 표현 불가능한 문자는 설치를 중단시키지 않도록 대체 표기한다. 선택 설치한 Monitor의 관리 실행기와 Hook도 같은 `update`에서 갱신하며 상세 관측 계약은 [Monitor](monitor.md)를 따른다.
 
@@ -71,3 +75,49 @@ Core 실행 파일은 기록한 관리 해시와 일치하는 파일만 교체�
 ## Core 0.6.0 모드 설치
 
 신규 대화형 설치는 Direct/Isolated를 선택하고 `--mode direct|isolated`도 받는다. 비대화형 미지정과 기존 설정 없는 업데이트는 Direct가 기본이며 기존 mode/runtime/limits는 보존한다. 활성 Work 중 모드 변경, 활성 Workspace/저널 중 업데이트를 사전 차단한다. 다운로드한 배포본의 install/update 두 명령과 기존 품질·승인 계약은 유지한다. [모드·Runtime 상세](parallel-development.md).
+
+## Windows·PowerShell
+
+Python 3.11 이상의 `python`을 기본으로 사용하고 없거나 구버전이면 `python3`를 시도한다. 배포 폴더에서 `.\specthread.cmd install` / `.\specthread.cmd update`를 실행하면 두 이름을 자동으로 확인한다. 명시적 Python 호출은 `python -X utf8 specthread install` / `update`다. Team은 `.\specthread-team.cmd install` / `start --http`를 사용한다. 설치된 앱 폴더에서는 `.\specthread.cmd connect` / `publish` 또는 `python -X utf8 specthread connect` / `publish`를 사용한다. 확장자 없는 파일을 PowerShell에서 단독 실행해 연결 프로그램을 고르지 않는다. 내부 전용 Python 경로와 모든 인자는 배열로 전달하고 하위·손자 프로세스까지 UTF-8 환경을 상속한다. macOS/Linux의 기존 `python3` 사용은 유지한다.
+
+## 앱 검사 결과와 명시적 생략
+
+`--check pass`는 update의 명시적인 1회 앱 검사 생략이다. 기본값이나 다음 업데이트의 설정으로 저장하지 않는다. Core·Skill·Baseline 검사와 기존 품질 차단은 유지하며 실제 앱 검사 통과로 기록하지 않는다. 설치 설정 `spec-thread-install.json`의 app_validation은 pending/passed/failed/skipped/structure_only와 출처를 저장한다. 실패 시 성공 설치 버전을 기록하지 않고 품질 차단을 적용한다. 새 프로젝트에 확정 Feature가 없고 앱 검사 명령도 없으면 Baseline 구조 검사만 수행했다고 구분한다. 다음 일반 update는 최신 등록 정책·저장된 유효 검사로 다시 검증한다. Monitor의 설치와 품질 상세에서도 앱 검사 상태를 구분하며 과거 기록이 없으면 미확인으로 표시한다.
+
+설치 검사의 기본 입력은 실제 앱 소스·테스트·템플릿 등 기존 input_files 범위이며 정책을 재사용하면 verification.yaml도 포함한다. 이는 Work Item별 Gate 입력 정의를 자동으로 완성하거나 과거 PASS를 다시 승인하는 기능이 아니다. 개발 중 의존 파일 누락은 기존 Gate 정의·갱신과 재검증 절차에서 보완한다.
+
+## 선택 참조 설치
+
+Core 0.8.0은 선택한 에이전트의 네이티브 개발 Skill 하위 `references/*.md`도 같은 설치·버전 일치·해시 검사의 관리 대상으로 배포한다. 사용자는 기존 로컬 배포본의 install/update 두 명령을 그대로 사용한다. 별도 참조 설치나 네이티브 공식 Spec Kit 수정은 필요하지 않다. [누적 업데이트](version-sync.md)와 [선택 로딩 계약](07-agent-runtime.md)을 따른다.
+
+## 공통 제품 관리 진입점
+
+내려받은 한 배포본의 `specthread`에서 제품을 선택한다. 기존 위치/배포·Core 프로젝트 연결·Monitor 관측 범위·Team 독립 서버·Sync 발행 정책을 유지하는 얇은 명령 계층이다. 프로젝트 내부 강제 설치는 채택하지 않았으며 Team 전용 운영에 Core/Skill 설치를 요구하지 않는다. 기존 별도 진입점도 호환한다. 자동 GitHub 조회/다운로드/업데이트는 없다.
+
+`specthread install --all` / `update --all`은 기존 설치기를 Core→Monitor→Team→독립 Sync 순서로 호출한다. 대상 앱·에이전트·Core 검사/승인과 업데이트 경로 확인은 기존 입력 흐름을 유지한다. update에는 기존 Core 설치가 필요하며, 아직 없는 나머지 모듈은 설치한다. --project는 앱, --data-dir은 Team 위치이며 미지정 Team 위치는 배포본/team-data다. Team을 포함하므로 기존 Node.js22.12+/npm 요구도 적용한다. --all과 --no-monitor는 함께 사용할 수 없다. 개별 제품명 없이 --all을 지정한다.
+
+모든 단계가 성공해야 전체 완료·분석 안내를 표시한다. 첫 실패에서 중단하고 원인/부분 완료를 알리며 이미 성공한 제품과 기존 데이터를 보존한다. 자동 원복/실패 재개 상태를 만들지 않고 실패 제품의 개별 명령으로 재시도한다. Team 실행 중 업데이트 차단·Core 필수 검사·사용자 수정 보호·UTF-8/인자 전달은 그대로 적용한다. 설치 후 서버 시작·인증/Team connect·publish는 별도 사용자 명령이며 --all이 실행하지 않는다.
+
+| 명령 | 기존 기능과 동작 |
+| --- | --- |
+| python3 /배포본/specthread install --all --project APP --agent codex | Core·Monitor·Team·Sync 전체 설치. Team 위치는 선택 --data-dir DATA |
+| python3 /배포본/specthread update --all --project APP | 네 모듈 전체 갱신. 기존 Core가 필요하고 다른 누락 모듈은 설치 |
+| python3 /배포본/specthread install core --project APP --agent codex | 기존 Core+Skill·공식 Spec Kit 설치기 |
+| python3 /배포본/specthread update core --project APP | 기존 승인·버전/품질 검사·누적 마이그레이션. 경로를 생략하면 기존 경로 확인/입력 정책 유지 |
+| python3 /배포본/specthread install monitor --project APP | 기존 선택 Monitor 설치기/Hook. 필요한 프로젝트 연결은 유지 |
+| python3 /배포본/specthread update monitor --project APP | 기존 관리 Monitor 설치 경로로 새 로컬 배포본 반영 |
+| python3 /배포본/specthread install team | 기존 독립 Team 설치. --data-dir로 기존 운영 위치 선택 |
+| python3 /배포본/specthread update team --data-dir DATA | 같은 기존 Team 설치/DB 사전 준비 정책 재사용 |
+| python3 /배포본/specthread install sync | 공통 사용자 캐시의 독립 Sync 실행 환경 준비. --project 내부 Core/Skill 설치를 강제하지 않음 |
+| python3 /배포본/specthread update sync | 같은 로컬 Sync 배포본 설치 재사용 |
+| python3 /배포본/specthread start monitor --project APP | 기존 Monitor 서버 시작. --background 선택, --port/--no-browser 등 기존 서버 옵션 전달 |
+| python3 /배포본/specthread start team --data-dir DATA | 기존 Team 시작·최초 PM 초기화. 배경 실행은 최초 PM 설정 이후만 가능 |
+| python3 /배포본/specthread stop monitor --project APP / stop team --data-dir DATA | 관리 명령으로 시작한 정확한 PID/생성 시각의 서버만 종료. 임의 포트/PID 추정 종료 금지 |
+| python3 /배포본/specthread status [제품] --project APP | 설치 표식·로컬 버전·관측 가능한 프로세스 상태. 상태 조회가 설치/최신 조회/Agent 실행을 일으키지 않음 |
+| python3 /배포본/specthread connect --project APP TEAM_URL / publish --project APP | 기존 Sync 연결·명시 발행. 독립 Sync 환경이 있으면 이를, 아니면 기존 프로젝트 진입점을 사용 |
+
+Windows는 기존 specthread.cmd 또는 명시 Python 3.11+ -X utf8를 사용하며 Python 후보 검사·argv·자손 UTF-8을 유지한다. 사용자 cwd를 바꿀 필요 없이 배포 경로를 명시한다. Core/Monitor/Team/Sync의 실제 대상 선택·인증·Gate/Publication·마이그레이션은 기존 구현에 위임하고 같은 로직을 복제하지 않는다. 제품별 실패를 분리해 정상 제품을 재설치하지 않는다. 폐쇄망은 기존 로컬 배포본/패키지 준비·pip/npm 오프라인 구성 범위를 유지하며 이 명령이 누락 패키지를 임의 다운로드하는 새 경로를 만들지 않는다.
+
+서버 수명 제어에는 해당 제품의 현재 interpreter와 기존 프로세스 소유권 검사를 사용한다. Team의 psutil 의존성은 이 검사에 사용되며 Core/Skill 프로젝트 설치와 별개다. 구버전 Team 환경에 지원이 없으면 새 프로세스를 띄우기 전에 update team을 안내한다. Monitor는 프로젝트 로컬 제외 영역, Team은 data-dir의 manager-process.json에 최소 PID/생성 시각만 둔다. 배경 실행 출력은 같은 위치의 보호된 log에 남기며 관리 DB/서버/데몬/자동 재시작은 없다. 이미 다른 방식으로 실행한 서버는 소유권을 추정해 종료하지 않는다.
+
+공통 관리 start monitor는 서버 관측만 시작하며 --session으로 Agent를 실행하지 않는다. 사용자가 명시적으로 네이티브 세션을 함께 열려면 기존 대화형 Monitor 진입점을 사용한다. 관리 중인 Team 서버가 실행 중이면 설치/업데이트 전에 명시 stop을 요구하고 임의 종료하지 않는다. 다른 방식의 기존 서버는 해당 운영 방식으로 정지한다. Monitor 자원 업데이트 후 새 실행 파일을 적용하려면 명시 stop/start하며 이 과정에서 네이티브 Agent를 강제 종료하지 않는다.

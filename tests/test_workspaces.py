@@ -146,14 +146,20 @@ class WorkspaceTest(unittest.TestCase):
         from sdd_core.work_items import update
         other='01951d7f-b507-7200-8000-000000000098'
         def publish_after_new_work(root,identifier,expected,**kwargs):
-            update(root,other,'pending',[fixture.A])
+            update(root,other,'pending',[fixture.A],request_context={'objective':'한글 병렬 작업 🌿'})
             return original_publish(root,identifier,expected,**kwargs)
-        with patch('sdd_core.workspaces.publish',side_effect=publish_after_new_work):
+        original_read = Path.read_text
+        def legacy_read(path, *args, **kwargs):
+            if path.name=='work-items.yaml' and not args and 'encoding' not in kwargs:
+                kwargs['encoding']='cp949'
+            return original_read(path,*args,**kwargs)
+        with patch('sdd_core.workspaces.publish',side_effect=publish_after_new_work), patch.object(Path,'read_text',legacy_read):
             result=ws.integrate(self.origin,self.id,{'preview':content_hash(result['preview']),
                 'findings':completion['findings'],'completion':completion})
         self.assertEqual(result['status'],'integrated')
         records=read_document(self.origin,'work-items.yaml')['work_items']
         self.assertEqual({item['id']:item['status'] for item in records},{self.id:'completed',other:'pending'})
+        self.assertEqual(next(item for item in records if item['id']==other)['request_context']['objective'],'한글 병렬 작업 🌿')
 
     def test_discovery_work_item_stays_pending_without_premature_feature_uuid(self):
         other='01951d7f-b507-7200-8000-000000000097'
@@ -305,8 +311,13 @@ class WorkspaceTest(unittest.TestCase):
         self.assertTrue(old.exists())
 
     def test_two_workspaces_integrate_sequentially_and_preserve_both_records(self):
+        from sdd_core.team_snapshot import snapshot
+
         first_completion=self.prepare();(self.root/'first-feature.txt').write_text('first intent')
         first_id,first_root=self.id,self.root
+        with self.assertRaisesRegex(ValueError, "Original Project"):
+            snapshot(first_root)
+        self.assertFalse(any(row["kind"] == "work_item" for row in snapshot(self.origin)["records"]))
         self.f.root=self.origin
         code,out,error=self.f.cli('start',fixture.A);self.assertEqual(code,0,error)
         other=json.loads(out);self.id=other['work_item'];self.root=Path(other['workspace'])
@@ -322,6 +333,8 @@ class WorkspaceTest(unittest.TestCase):
         items=read_document(self.origin,'work-items.yaml')['work_items']
         self.assertEqual({row['id']:row['status'] for row in items},{first_id:'completed',second_id:'completed'})
         self.assertTrue(all(row.get('gate_results') for row in items))
+        published = {row["id"] for row in snapshot(self.origin)["records"] if row["kind"] == "work_item"}
+        self.assertEqual(published, {first_id, second_id})
 
     def test_snapshot_waits_for_publish_but_not_for_long_integration(self):
         import multiprocessing as mp
@@ -376,3 +389,31 @@ class WorkspaceTest(unittest.TestCase):
         plan['resume_confirm']=blocked['resume_hash']
         result=ws.integrate(self.origin,self.id,plan)
         self.assertEqual(result['status'],'integrated')
+
+    def test_fileless_prepare_and_integration_preserve_original_completion_boundary(self):
+        import io
+        from unittest.mock import patch
+        self.enter();self.f.root=self.root
+        (self.root/'specs/a/tasks.md').write_text('- [x] T001 Existing in-process behavior verified\n')
+        gate=self.f.command_gate()
+        plan={'profile':self.f.classification(),'gates':[gate],
+              'procedures':{name:{'status':'done','conclusion':'Explicit Core fixture actual artifact assessed','evidence':['basis.md']} for name in ('plan','tasks','implement')}}
+        before={p.relative_to(self.root).as_posix() for p in self.root.rglob('*.json')}
+        with patch('sys.stdin',io.StringIO(json.dumps(plan))):
+            code,out,error=self.f.cli('develop-prepare',self.id,'--stdin','--apply')
+        self.assertEqual(code,0,error)
+        self.assertEqual(self.f.cli('gate-run',self.id,'project-tests')[0],0)
+        self.assertEqual(read_document(self.origin,'work-items.yaml')['work_items'][0]['status'],'pending')
+        with patch('sys.stdin',io.StringIO(json.dumps({'findings':[{'assessment':'SAFE','evidence':'Explicit candidate completion attempt'}]}))):
+            self.assertEqual(self.f.cli('develop-finish',self.id,'--stdin')[0],1)
+        preview=ws.integrate(self.origin,self.id)['preview']
+        completion={'actual_features':[fixture.A],'findings':[{'assessment':'SAFE','evidence':'Actual fixture source changes and dependency boundary assessed'}],
+                    'evidence':[{'ref':'test-result.txt'}]}
+        request={'preview':content_hash(preview),'findings':completion['findings'],'completion':completion}
+        self.f.root=self.origin
+        with patch('sys.stdin',io.StringIO(json.dumps(request))):
+            code,out,error=self.f.cli('workspace','integrate',self.id,'--stdin')
+        self.assertEqual(code,0,error);self.assertEqual(json.loads(out)['status'],'integrated')
+        self.assertEqual(read_document(self.origin,'work-items.yaml')['work_items'][0]['status'],'completed')
+        self.assertFalse((self.origin/'.specify/integration-completion.json').exists())
+        self.assertFalse(any(self.origin.rglob('PROFILE.json')))

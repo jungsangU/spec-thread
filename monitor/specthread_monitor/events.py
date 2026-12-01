@@ -14,11 +14,15 @@ MAX_EVENTS = 100
 IDENTIFIER = re.compile(r"[a-zA-Z0-9_-]{1,128}")
 
 WORK_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
-GATE_COMMAND = re.compile(
-    r"^\s*(?:python(?:3(?:\.\d+)?)?|py(?:\s+-3)?)\s+"
-    r"""(?:["']?\.specify[/\\]sdd-core["']?)\s+(stage-check|gates|gate-run|gate-refresh|transition|complete|status)\s+"""
-    r"([\da-f-]{36})(?=\s|$)"
-)
+# Both the pinned interpreter and project runner can be absolute Windows/POSIX
+# paths. Match the runner directory boundary, never arbitrary script names.
+PYTHON_EXEC = r"(?:[\"'][^\"'\r\n]*[/\\]python(?:3(?:\.\d+)?)?(?:\.exe)?[\"']|(?:[^\s\"']*[/\\])?python(?:3(?:\.\d+)?)?(?:\.exe)?|py(?:\s+-3)?)"
+CORE_PREFIX = (r"^\s*" + PYTHON_EXEC + r"\s+(?:(?:-I|-X\s+utf8)\s+)*" +
+               r"(?:[\"'][^\"'\r\n]*[/\\]\.specify[/\\]sdd-core[\"']|[\"']?\.specify[/\\]sdd-core[\"']?|[^\s\"']*[/\\]\.specify[/\\]sdd-core)\s+")
+# The public Core's global --root belongs before its command. Preserve quoted paths.
+CORE_PREFIX += r"(?:--root\s+(?:\"[^\"\r\n]+\"|'[^'\r\n]+'|[^\s]+)\s+)?"
+GATE_COMMAND = re.compile(CORE_PREFIX + r"(stage-check|gates|gate-run|gate-refresh|transition|complete|status|develop-prepare|develop-finish|develop-run)\s+([\da-f-]{36})(?=\s|$)")
+
 GATE_STAGES = {"develop", "verify", "complete"}
 
 
@@ -28,7 +32,7 @@ def observed_gate_work(raw):
         work, phase = saved.get("work"), saved.get("phase")
         if isinstance(work, str) and WORK_ID.fullmatch(work) and (phase is None or (isinstance(phase, str) and phase in GATE_STAGES)):
             return {"work": work, "phase": phase}
-    if raw.get("hook_event_name") in ("PreToolUse", "PostToolUse") and raw.get("tool_name") in ("Bash", "PowerShell"):
+    if raw.get("hook_event_name") in ("PreToolUse", "PostToolUse") and raw.get("tool_name") in ("Bash", "PowerShell", "exec_command"):
         detail = raw.get("tool_input")
     elif raw.get("type") in ("item.started", "item.completed"):
         detail = raw.get("item")
@@ -36,11 +40,33 @@ def observed_gate_work(raw):
             return None
     else:
         return None
-    command = detail.get("command") if isinstance(detail, dict) else None
-    if not isinstance(command, str) or len(command) > 4096 or re.search(r"[;|&\x60\r\n]|\$\(", command):
+    command = (detail.get("command") or detail.get("cmd")) if isinstance(detail, dict) else None
+    if not isinstance(command, str) or len(command) > 65536:
         return None
+    # Only inspect the invocation line. A JSON heredoc body can contain arbitrary
+    # punctuation without turning its first Core invocation into another command.
+    lines=command.splitlines()
+    while lines and not lines[0].strip():lines.pop(0)
+    if not lines:return None
+    command=re.sub(r"^\s*&\s+", "", lines[0], count=1)
+    if re.search(r"[;|&\x60]|\$\(", command):return None
+    if len(lines)>1:
+        heredoc=re.search(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z_0-9]*)\2\s*$",command)
+        if not heredoc:return None
+        ending=next((index for index,line in enumerate(lines[1:],1)
+                     if (line.lstrip('\t') if heredoc[1] else line)==heredoc[3]),None)
+        if ending is None or any(line.strip() for line in lines[ending+1:]):return None
     match = GATE_COMMAND.match(command)
     if not match or not WORK_ID.fullmatch(match[2]):
+        if raw.get('hook_event_name')=='PostToolUse' and re.match(CORE_PREFIX + r'develop-enter(?=\s|$)',command):
+            response=raw.get('tool_response')
+            output=response.get('stdout') if isinstance(response,dict) else response
+            if isinstance(output,str) and len(output)<=65536:
+                try:
+                    value=json.loads(output)
+                    work=value.get('work_item') if isinstance(value,dict) else None
+                    if isinstance(work,str) and WORK_ID.fullmatch(work):return {'work':work,'phase':None}
+                except (ValueError,RecursionError):pass
         return None
     args = command[match.end():].split()
     phase = args[0] if match[1] == "stage-check" and args and args[0] in GATE_STAGES else None
@@ -180,6 +206,15 @@ def normalized_path(root, value):
 
 def codex_event(root, raw, session):
     kind = raw.get("type")
+    payload=raw.get('payload') if isinstance(raw.get('payload'),dict) else {}
+    if kind=='session_meta':
+        try:
+            if Path(payload.get('cwd','')).resolve()!=root:return None,None,[]
+        except (ValueError,OSError):return None,None,[]
+        return payload.get('id'),'session_started',[]
+    if kind=='event_msg':
+        event={'task_started':'turn_started','task_complete':'turn_completed','turn_aborted':'turn_interrupted'}.get(payload.get('type'))
+        return session,event,[]
     if kind == "thread.started":
         return raw.get("thread_id"), "session_started", []
     if kind in ("turn.started", "turn.completed", "turn.failed"):
@@ -251,12 +286,54 @@ def claude_event(root, raw):
     return session, None, []
 
 
+def token_usage(raw, agent):
+    if agent=='claude' and raw.get('type') not in (None,'result'):return None
+    message=raw.get('message') if isinstance(raw.get('message'),dict) else {}
+    value=raw.get('usage') or message.get('usage')
+    cumulative=raw.get("usage_cumulative") is True
+    payload=raw.get('payload',{})
+    if isinstance(payload,dict) and payload.get('type')=='token_count':
+        info=payload.get('info') if isinstance(payload.get('info'),dict) else {}
+        value=info.get('total_token_usage');cumulative=True
+    if not isinstance(value,dict):return None
+    def number(name):
+        v=value.get(name)
+        return v if type(v) is int and 0<=v<=10**12 else None
+    input=number('input_tokens');output=number('output_tokens')
+    if input is None or output is None:return None
+    cache_read=number('cache_read_input_tokens')
+    if cache_read is None:cache_read=number('cached_input_tokens')
+    cache_write=number('cache_creation_input_tokens')
+    if cache_write is None:cache_write=number('cache_write_input_tokens')
+    reasoning=number('reasoning_output_tokens')
+    if reasoning is None:reasoning=number('reasoning_tokens')
+    total=number('total_tokens') if agent=='codex' else None
+    if total is None:total=input+output+((cache_read or 0)+(cache_write or 0) if agent=='claude' else 0)
+    return {'input':input,'output':output,'cache_read':cache_read,'cache_write':cache_write,
+            'reasoning':reasoning,'total':total,'cumulative':cumulative,
+            'partial':raw.get('usage_partial') is True or (agent=='claude' and (cache_read is None or cache_write is None)),
+            'semantics':'cache is separate input; reasoning unavailable unless supplied' if agent=='claude' else 'cached input is a subset of input; reasoning is a subset of output'}
+
+
 def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configured=False):
     events = deque(maxlen=MAX_EVENTS)
     sessions = {}
     gate_work = {}
     contexts = {}
     errors = []
+    usage_seen=set()
+    governance_events=[]
+    def observe_usage(agent,identifier,raw,identity):
+        if not isinstance(identifier,str) or not IDENTIFIER.fullmatch(identifier):return
+        usage=token_usage(raw,agent)
+        unique=(agent,identifier,raw.get("uuid") or identity)
+        if usage is None or unique in usage_seen:return
+        usage_seen.add(unique);context=contexts.setdefault((agent,identifier),{})
+        previous=context.get("usage")
+        if usage["cumulative"] or previous is None:context["usage"]=usage
+        elif not previous.get("cumulative"):
+            for name in ("input","output","cache_read","cache_write","reasoning","total"):
+                previous[name]=previous[name]+usage[name] if previous.get(name) is not None and usage.get(name) is not None else None
     for source_number, (agent, file) in enumerate(sources[:10]):
         try:
             head, lines = recent_lines(file)
@@ -284,6 +361,7 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
                     event_session, kind, paths = claude_event(root, raw)
                     if isinstance(event_session, str) and event_session in rejected_stream:
                         continue
+                observe_usage(agent,event_session,raw,f"{file}:{identity}:{offset}")
                 if offset == -1 or not kind or not isinstance(event_session, str) or not IDENTIFIER.fullmatch(event_session):
                     continue
                 event = {"agent": agent, "session": event_session, "kind": kind, "paths": paths,
@@ -305,7 +383,11 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
                 continue
     current = time.time()
     for identity, raw in project_rows:
+        core=raw.get('core_event')
+        if isinstance(core,dict) and isinstance(core.get('work'),str) and WORK_ID.fullmatch(core['work']):
+            governance_events.append({k:v for k,v in core.items() if k in ('work','status','action','gate','phase') and isinstance(v,str) and len(v)<=100})
         agent = raw["agent"]
+        observe_usage(agent,raw.get("session_id"),raw,identity)
         session, kind, paths = hook_event(root, raw, agent)
         observed_at = raw.get("observed_at")
         if not kind or not isinstance(session, str) or not IDENTIFIER.fullmatch(session):
@@ -319,6 +401,13 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
         events.append(event)
         key = (agent, session)
         context = contexts.setdefault(key, {})
+        from .telemetry import scoped_usage
+        scopes=scoped_usage(raw.get('usage_scopes'))
+        if scopes:context['usage_scopes']=scopes
+        counts=raw.get('observed_counts')
+        if isinstance(counts,dict):
+            context['execution_metrics']={k:v for k,v in counts.items() if k in ('read_calls','bash_calls','core_calls','user_turns','subagent_calls') and type(v) is int and 0<=v<=10**12}
+            context['execution_metrics'].update(model_calls=None,average_input_context=None,compactions=None)
         workspace=raw.get('workspace')
         if isinstance(workspace,str) and WORK_ID.fullmatch(workspace):
             context['workspace']=workspace;event['workspace']=workspace
@@ -345,5 +434,5 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
         session.update(contexts.get((session["agent"], session["session"]), {}))
         session["state"] = state
         session["gate_work"] = gate_work.get((session["agent"], session["session"]))
-    return {"events": list(events), "sessions": recent,
+    return {"events": list(events), "sessions": recent, "governance_events":governance_events[-100:],
             "errors": errors, "configured": bool(sources) or project_configured or bool(project_rows)}

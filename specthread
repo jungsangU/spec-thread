@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Two-command bootstrap for a downloaded SpecThread distribution (stdlib only)."""
 import argparse
+import ast
 import base64
 import hashlib
 import json
@@ -201,12 +202,28 @@ def remember_project(cache,target):
 
 
 def main():
-    # Preserve the terminal's encoding but never crash on non-CP949 characters.
-    for stream in (sys.stdout, sys.stderr):
+    # Share UTF-8 with installer, pip, Sync and their descendants.
+    os.environ.update(PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, 'reconfigure'):
-            stream.reconfigure(errors='backslashreplace')
+            stream.reconfigure(encoding='utf-8',errors='backslashreplace')
+    if sys.version_info < (3, 11):
+        for name in ('python', 'python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11'):
+            candidate = shutil.which(name)
+            if candidate and os.path.realpath(candidate)!=os.path.realpath(sys.executable):
+                probe=subprocess.run([candidate,'-X','utf8','-c','import sys;sys.exit(sys.version_info < (3,11))'],capture_output=True)
+                if probe.returncode==0:
+                    return subprocess.call([candidate,'-X','utf8',str(Path(__file__).resolve()),*sys.argv[1:]],env={**os.environ,'PYTHONUTF8':'1','PYTHONIOENCODING':'utf-8'})
+        raise ValueError('Python 3.11 이상을 설치한 뒤 같은 명령을 다시 실행하세요.')
+    modern=(len(sys.argv)>2 and sys.argv[1] in ('install','update') and sys.argv[2] in ('core','monitor','team','sync')) or (len(sys.argv)>1 and sys.argv[1] in ('start','stop','status','connect','publish'))
+    if modern:
+        sys.path.insert(0,str(Path(__file__).resolve().parent/'src'))
+        from sdd_core.management import main as manage
+        return manage(Path(__file__).resolve().parent,sys.argv[1:])
     parser = argparse.ArgumentParser(description='SpecThread 신규 설치와 업데이트')
     parser.add_argument('command', choices=['install', 'update'])
+    parser.add_argument('--all', action='store_true', help='Core·Monitor·Team·Sync 모두 설치/업데이트')
+    parser.add_argument('--data-dir', type=Path, help='--all에서 사용할 Team 데이터/실행 환경 위치')
     parser.add_argument('--project', type=Path)
     parser.add_argument('--agent', choices=['codex', 'claude'])
     parser.add_argument('--yes', action='store_true', help='표시한 설치 변경에 동의 (자동화용)')
@@ -214,16 +231,16 @@ def main():
     parser.add_argument('--ssl-trust', action='store_true', help='pip의 기본 PyPI 호스트 인증서 검사 건너뛰기')
     parser.add_argument('--hook-timeout', type=int, default=5, metavar='SECONDS', help='Monitor Hook 실행 시간 한도 (1–30초)')
     parser.add_argument('--mode',choices=['direct','isolated'],help='개발 모드; 기존 업데이트에서는 보존')
-    parser.add_argument('--check', help='기존 프로젝트 검사 명령 (자동화/고급 옵션)')
+    parser.add_argument('--check', help='기존 앱 검사 명령 (update에서 pass를 지정하면 이번 검사 생략)')
     args = parser.parse_args()
-    if args.monitor and args.command != 'install':
+    if args.all and args.monitor is False:
+        parser.error('--all과 --no-monitor를 함께 사용할 수 없습니다.')
+    if args.data_dir is not None and not args.all:
+        parser.error('--data-dir은 --all 또는 개별 Team 명령에서 사용하세요.')
+    if args.monitor and args.command != 'install' and not args.all:
         parser.error('Monitor 추가는 specthread install --monitor로 실행하세요.')
-    if sys.version_info < (3, 11):
-        for name in ('python3.14', 'python3.13', 'python3.12', 'python3.11'):
-            candidate = shutil.which(name)
-            if candidate:
-                os.execv(candidate, [candidate, str(Path(__file__).resolve()), *sys.argv[1:]])
-        parser.error('Python 3.11 이상을 설치한 뒤 같은 명령을 다시 실행하세요.')
+    if args.all:
+        args.monitor = True
     source = Path(__file__).resolve().parent
     interactive = sys.stdin.isatty() and not args.yes
     if not 1 <= args.hook_timeout <= 30:
@@ -234,6 +251,9 @@ def main():
     if not target.is_dir() or target == source:
         parser.error('존재하는 애플리케이션 폴더를 지정하세요. 새 프로젝트라면 빈 폴더를 먼저 준비하세요.')
     marker = target / '.specify/spec-thread.json'
+    app_launcher = target / 'specthread'
+    if not app_launcher_is_managed(app_launcher):
+        parser.error('앱 폴더에 기존 specthread 파일이 있습니다. 사용자 파일을 보존합니다.')
     if args.command == 'update' and not marker.exists() and not (target / '.specify/baseline').exists():
         parser.error('설치 기록이 없습니다. 먼저 install을 실행하세요.')
     records = json.loads(marker.read_text(encoding='utf-8')) if marker.exists() else {}
@@ -252,11 +272,13 @@ def main():
         if answer not in ('', 'n', 'y'):
             parser.error('y 또는 n을 선택하세요.')
         args.monitor = answer == 'y'
-    monitor_only = args.command == 'install' and marker.exists() and args.monitor
+    monitor_only = args.command == 'install' and marker.exists() and args.monitor and not args.all
     if args.command == 'install' and marker.exists() and not monitor_only:
         parser.error('이미 설치된 프로젝트입니다. update 또는 install --monitor를 실행하세요.')
     print(f'대상 프로젝트: {target}\n사용 AI: {agent}\nCore 원본: {source}', flush=True)
-    files = sorted((source / 'src/sdd_core').rglob('*.py')) + sorted((source / 'src/sdd_core/skills').glob('*.md')) + [source / 'pyproject.toml']
+    sync = source / 'sync'
+    files = (sorted((source / 'src/sdd_core').rglob('*.py')) + sorted((source / 'src/sdd_core/skills').rglob('*.md'))
+             + sorted((sync / 'specthread_sync').glob('*.py')) + [source / 'pyproject.toml', sync / 'pyproject.toml'])
     digest = hashlib.sha256()
     for path in files:
         digest.update(path.relative_to(source).as_posix().encode())
@@ -266,14 +288,15 @@ def main():
         install_monitor(source, target, cache, digest.hexdigest(), ssl_trust,
                         interactive=interactive, timeout=args.hook_timeout)
         remember_project(cache,target)
+        print('Monitor 설치·업데이트를 완료했습니다.', flush=True)
         return 0
-    environment = cache / ('runtime-' + digest.hexdigest()[:20])
+    environment = (cache / ('runtime-' + digest.hexdigest()[:20])).resolve()
     python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     if not (environment / '.ready').exists():
         print('전용 환경 준비 중입니다. 처음에는 패키지 다운로드로 시간이 걸릴 수 있습니다.', flush=True)
-        ssl_trust = install_packages(environment, [str(source), 'specify-cli==1.4.0'], ssl_trust, interactive=interactive)
+        ssl_trust = install_packages(environment, [str(source), str(sync), 'specify-cli==1.4.0'], ssl_trust, interactive=interactive)
         (environment / '.ready').write_text(digest.hexdigest())
-    argv = [str(python), '-I', '-X', 'utf8', '-m', 'sdd_core.setup', args.command, '--project', str(target), '--agent', agent]
+    argv = [str(python), '-I', '-X', 'utf8', '-m', 'sdd_core.setup', args.command, '--project', str(target), '--agent', agent, '--defer-completion']
     if args.yes:
         argv.append('--yes')
     if args.check:
@@ -284,15 +307,105 @@ def main():
     if not sys.stdin.isatty():
         options.update(input=sys.stdin.read(), text=True, encoding='utf-8')
     result = subprocess.run(argv, **options).returncode
+    runner = target / '.specify/sdd-core'
+    if result == 0 and runner.is_file() and f'python = {str(python.absolute())!r}\n' in runner.read_text(encoding='utf-8'):
+        if not app_launcher_is_managed(app_launcher):
+            raise ValueError('앱의 specthread 파일이 변경되어 그대로 보존합니다.')
+        with tempfile.NamedTemporaryFile(dir=target, delete=False) as staged:
+            path = Path(staged.name)
+            try:
+                staged.write(app_launcher_bytes(python.absolute()))
+                staged.close()
+                path.chmod(0o755)
+                if app_launcher.is_file():
+                    path.replace(app_launcher)
+                else:
+                    os.link(path, app_launcher)
+            finally:
+                path.unlink(missing_ok=True)
+    if result==0 and runner.is_file() and f'python = {str(python.absolute())!r}\n' in runner.read_text(encoding='utf-8') and os.name=='nt':
+        command_file=target/'specthread.cmd'
+        if command_file.exists() and (command_file.is_symlink() or command_file.read_bytes()!=app_cmd_bytes(python.absolute())):
+            raise ValueError('기존 specthread.cmd를 보존합니다. 파일을 확인하세요.')
+        command_file.write_bytes(app_cmd_bytes(python.absolute()))
     monitor_launcher = target / ('monitor.cmd' if os.name == 'nt' else 'monitor')
     update_monitor = (result == 0 and args.command == 'update' and args.monitor is not False and monitor_launcher.is_file()
                       and not monitor_launcher.is_symlink()
                       and b'SpecThread managed Monitor launcher' in monitor_launcher.read_bytes()[:150])
     if result == 0 and (args.monitor or update_monitor) and marker.is_file():
+        print('Monitor 설치·업데이트 진행 중입니다.', flush=True)
         install_monitor(source, target, cache, digest.hexdigest(), ssl_trust,
                         interactive=interactive, timeout=args.hook_timeout)
-    if result==0:remember_project(cache,target)
+    if result == 0 and args.all:
+        sys.path.insert(0, str(source / 'src'))
+        from sdd_core.management import main as manage
+        for product in ('team', 'sync'):
+            print(f'{product.title()} 설치·업데이트 진행 중입니다.', flush=True)
+            arguments = [args.command, product]
+            if product == 'team' and args.data_dir is not None:
+                arguments += ['--data-dir', str(args.data_dir.expanduser().resolve())]
+            if args.ssl_trust:
+                arguments.append('--ssl-trust')
+            if product == 'sync' and args.yes:
+                arguments.append('--yes')
+            code = manage(source, arguments)
+            if code:
+                raise ValueError(f'{product.title()} 설치·업데이트가 실패했습니다. 전체 완료가 아닙니다. 이미 성공한 모듈은 보존합니다. 해당 모듈의 개별 명령으로 재시도하세요. (exit {code})')
+    if result==0:
+        remember_project(cache,target)
+        skipped = args.command == 'update' and args.check and args.check.strip() == 'pass'
+        completion = ('Core·Monitor·Team·Sync 설치·업데이트를 모두 완료했습니다.' if args.all else '완료했습니다.')
+        if skipped:
+            completion += ' 앱 검증 미실행.'
+        print(completion + ' 사용하는 AI의 새 세션을 이 프로젝트에서 열어 주세요.', flush=True)
+        if skipped:
+            print('Core·Skill·Baseline 검사 완료. 앱 테스트·빌드 검사는 실행하지 않았습니다.', flush=True)
+        print(('Codex: $sdd-init' if agent == 'codex' else 'Claude Code: /sdd-init') + ' 으로 프로젝트 분석을 시작할 수 있습니다.', flush=True)
     return result
+
+
+APP_LAUNCHER_HEADER = b'#!/usr/bin/env python3\n# SpecThread managed app launcher\n'
+
+
+def app_launcher_bytes(python):
+    body = ('import os, sys, subprocess\nfrom pathlib import Path\n'
+            'os.chdir(Path(__file__).resolve().parent)\n'
+            f'python = {str(python)!r}\n'
+            'os.environ.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")\n'
+            'raise SystemExit(subprocess.call([python, "-I", "-X", "utf8", "-m", "specthread_sync.project", *sys.argv[1:]], env=os.environ.copy()))\n')
+    return APP_LAUNCHER_HEADER + body.encode('utf-8')
+
+
+def app_cmd_bytes(python):
+    # Keep the batch file ASCII: literal Korean cache paths depend on cmd's code page.
+    # The UTF-8 Python launcher reads and invokes the pinned interpreter safely.
+    return (Path(__file__).with_name('specthread.cmd').read_bytes()
+            .replace(b'setlocal', b'rem SpecThread managed app launcher\r\nsetlocal', 1))
+
+
+def app_launcher_is_managed(path):
+    if path.is_symlink():
+        return False
+    if not path.exists():
+        return True
+    if not path.is_file():
+        return False
+    # Windows text writes and downloaded text may change line endings/BOM.
+    # Normalize only transport formatting; retain exact known launcher bodies.
+    try:
+        data = path.read_bytes().decode('utf-8-sig').replace('\r\n', '\n').encode('utf-8')
+    except UnicodeError:
+        return False
+    if data.startswith(b'#!/usr/bin/env python\n'):
+        data = b'#!/usr/bin/env python3\n' + data.split(b'\n', 1)[1]
+    if not data.startswith(APP_LAUNCHER_HEADER):
+        return False
+    try:
+        python = ast.literal_eval(next(line.removeprefix('python = ') for line in data.decode('utf-8').splitlines() if line.startswith('python = ')))
+    except (SyntaxError, ValueError, IndexError, StopIteration):
+        return False
+    legacy=APP_LAUNCHER_HEADER+('import os, sys\nfrom pathlib import Path\nos.chdir(Path(__file__).resolve().parent)\n'+f'python = {python!r}\n'+'os.execv(python, [python, "-I", "-m", "specthread_sync.project", *sys.argv[1:]])\n').encode('utf-8')
+    return isinstance(python,str) and data in (app_launcher_bytes(python),legacy)
 
 
 if __name__ == '__main__':

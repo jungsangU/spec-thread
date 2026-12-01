@@ -1,6 +1,6 @@
-# SpecThread 설계 2.0
+# SpecThread 설계 3.0
 
-설계 2.0 · Core 0.6.0. 주제별 원본과 구현 대조 절차를 사용한다. 설계 버전과 Core 배포 버전은 독립적이다. [설계 릴리즈 노트](../../CHANGELOG.md)
+설계 3.0 · Core 0.9.0. 주제별 원본과 구현 대조 절차를 사용한다. 설계 버전과 Core 배포 버전은 독립적이다. [설계 릴리즈 노트](../../CHANGELOG.md)
 
 ## 주제별 원본 명세
 
@@ -11,7 +11,7 @@
 | 구성 | [전체 아키텍처](architecture.md) | 제품 Git·대상 Git의 구성과 Core·Skill·에이전트·사용자의 책임. 상세 실행 규칙은 아래 문서 참조 |
 | 공식 도구 연동 | [Spec Kit 연동](spec-kit-integration.md) | 고정한 공식 버전의 기능 대조, 활성 Feature 선택, 재사용·쓰기 전제 |
 | 설치·업데이트 | [통합 설치](installation.md) | 로컬 배포본 install/update, 공식 연동·전용 환경·프로젝트 실행 파일·설치 Gate |
-| 런타임 연결 | [07 에이전트 설치·호출](07-agent-runtime.md) | Codex·Claude Code의 설치 경로, Skill 이름과 호출 표기 |
+| 런타임 연결·직접 입력 | [07 에이전트 설치·호출](07-agent-runtime.md) | Codex·Claude Code 설치·Fileless 입력·선택 조회·통합 개발 명령 |
 | 데이터 | [01 산출물·Baseline](01-artifact-model.md) | 파일별 역할, UUID·범위·Source Map, 스키마와 YAML 예시. 등록·폐기 절차는 별도 문서 |
 | 정보 권위 | [02 기준 정보·충돌](02-source-of-truth.md) | 승인된 의도·현재 구현·검증 증거의 권위와 차이 해석 |
 | 초기 분석 | [03 초기 분석·Discovery](03-analysis-standard.md) | Greenfield·Brownfield, 잠정 Feature와 확정, Discovery Gate, partial 개발 진입, 초기화 재개·분석 CLI |
@@ -27,10 +27,16 @@
 | Git·협업 | [08 Git·세션 운영](08-git-integration.md) | 대상 Git 반영, 병렬 세션 책임·제외 범위, 제품 브랜치·PR·CI·설계 릴리즈 |
 | 제품 구현 절차 | [구현·설계 대조 반복](implementation-standard.md) | 구현·테스트·원문 재대조·누락 보완의 반복과 완료 증거 |
 | 개발 관측 | [SpecThread Monitor](monitor.md) | 사용자 실행형 읽기 전용 관측, 이벤트·화면 및 입력 한도 |
+| 개발 지식 협업 | [SpecThread Team 및 Sync](team.md) | 로컬과 중앙의 책임, 수동 발행, 복원, 화면 및 운영 설계 |
 | 인수 검증 | [PoC·MVP 인수 기준](acceptance.md) | P01~P24 시나리오, 수집 증거와 통과 기준. 실제 진행 상태는 백로그 |
+
+Core 중심 실행3.0의 책임은 [아키텍처](architecture.md), 일반 실행/재개·공개 계약은 [런타임](07-agent-runtime.md), 공통 제품 관리는 [설치](installation.md)에 둔다. 지시서111~122는 ST-117~ST-128에 대응한다.
+
+토큰 최적화의 탐색·관계 관리는 [영향 분석](05-impact-analysis.md)과 [Baseline](01-artifact-model.md), 선택 Skill·응답·복원은 [에이전트 런타임](07-agent-runtime.md), 실제 수치는 [Monitor](monitor.md)가 각각 원본이다. 결정101~110은 저장소 ST-107~ST-116에 대응하며 기존 ST-101~ST-106과 구별한다.
 
 ## 결정과 진행 상태
 
+- [AI·Human 협업 설계 이력](ai-human-design-history.md): 문제 배경, AI 제안과 사용자 판단·현재 적용 방식. 설계 추가·변경 시 관련 항목과 근거·집계를 함께 갱신하며 현재 명세와 구분한다.
 - [DECISIONS](DECISIONS.md): 결정 ID, 선택 이유와 대체·폐기 이력. 본문의 현재 명세와 구분한다.
 - [OPEN-ISSUES](OPEN-ISSUES.md): 미결정·보류, 구현 경계와 실제 검증 상태. 확정 정책을 미결정으로 되돌리지 않는다.
 - [CHANGELOG](../../CHANGELOG.md): 사용자 선택으로 배포한 설계 버전의 릴리즈 노트.

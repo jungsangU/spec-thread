@@ -39,7 +39,7 @@ class MonitorTest(unittest.TestCase):
     def write(self, name, content):
         target = self.root / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_text(content, encoding="utf-8", newline="\n")
         return target
 
     def start_server(self):
@@ -94,6 +94,14 @@ class MonitorTest(unittest.TestCase):
             self.request(server, "/api/diff?path=../outside&staged=0")
         self.assertEqual(error.exception.code, 400)
 
+    def test_installation_skip_status_is_not_reported_as_a_pass(self):
+        (self.root/'.specify').mkdir()
+        install_skills(self.root,'codex')
+        scaffold(self.root)
+        for status in ('skipped','passed','failed','structure_only'):
+            self.write('.specify/spec-thread-install.json',json.dumps({'app_validation':{'status':status}}))
+            self.assertEqual(snapshot(self.root)['installation']['app_validation'],status)
+
     def test_artifact_preview_is_limited_to_known_project_text(self):
         relative = "specs/session/spec.md"
         self.write(relative, "# Preview <script>literal</script>\n")
@@ -101,6 +109,10 @@ class MonitorTest(unittest.TestCase):
         server = self.start_server()
         with self.request(server, "/api/artifact?" + urlencode({"path": relative})) as response:
             self.assertEqual(json.load(response), {"text": "# Preview <script>literal</script>\n", "truncated": False})
+        # Preview preserves original bytes, including Windows CRLF line endings.
+        (self.root / relative).write_bytes(b"# Windows preview\r\n")
+        with self.request(server, "/api/artifact?" + urlencode({"path": relative})) as response:
+            self.assertEqual(json.load(response), {"text": "# Windows preview\r\n", "truncated": False})
         for path in ("private.txt", "../outside"):
             with self.assertRaises(HTTPError) as error:
                 self.request(server, "/api/artifact?" + urlencode({"path": path}))

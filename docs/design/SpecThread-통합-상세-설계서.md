@@ -1,6 +1,6 @@
 # SpecThread 통합 상세 설계서
 
-설계 2.0. 이 파일은 주제별 상세 명세를 연결하는 통합 진입점이다. 상세 규칙을 복사하지 않고 아래 원본 문서를 참조한다. 문서별 책임과 전체 읽기 순서는 [설계 목차](README.md), 실제 사용 예시는 [실행 가이드](SpecThread-설계와-실행-가이드.md)에 있다.
+설계 3.0. 이 파일은 주제별 상세 명세를 연결하는 통합 진입점이다. 상세 규칙을 복사하지 않고 아래 원본 문서를 참조한다. 문서별 책임과 전체 읽기 순서는 [설계 목차](README.md), 실제 사용 예시는 [실행 가이드](SpecThread-설계와-실행-가이드.md)에 있다.
 
 ## 1. 목적과 권위
 
@@ -17,6 +17,8 @@
 ## 4. Baseline 최소 데이터 계약
 
 [Baseline 데이터 모델](01-artifact-model.md). 등록·병합·분할·아카이브는 [Feature 생명주기](feature-lifecycle.md)에 둔다.
+
+Team 연계 변경은 [프로젝트 UUID·개발자 프로필·완료 기록](01-artifact-model.md)과 [Work Item 개발 흐름](04-artifact-lifecycle.md)에 반영되어 있다.
 
 ## 5. 명령별 실행
 
@@ -49,5 +51,7 @@
 ## 12. 현행 구현과 확인 범위
 
 [현재 확인 범위](OPEN-ISSUES.md).
+
+Team 작업 브랜치의 [Core·Skill 변경 및 인수 결과](../validation/team-review.md)와 [발행·협업 설계](team.md)를 함께 참조한다.
 
 분석 깊이·종료·사실 재사용은 [영향 분석](05-impact-analysis.md), 테스트 수준·코드·변경분 정합성은 [검증](06-verification.md), 문서 쓰기 조건은 [산출물](01-artifact-model.md), 공식 선택 검토는 [Spec Kit 연동](spec-kit-integration.md)의 원본을 따른다.

@@ -1,48 +1,17 @@
-## Shared SpecThread conversation and presentation protocol
+## Essential shared boundaries
 
-This section is included in each installed sdd-init, sdd-develop, sdd-sync and sdd-mode Skill for both supported agents. It controls the current agent's conversation, not a new scheduler, automatic session transition, or background process. Do not alter official Spec Kit formats, mandatory Gates, approval rules, UUID/history semantics, or user-owned Git operations.
+Agent owns meaning, design, implementation and actual review; Core owns deterministic governance. Official Spec Kit format/prerequisites, required Gates/evidence and authorized scope remain binding. Never invent PASS, user consent or observed facts; never rewrite approved intent to fit code. Core does not call LLMs, create agents/sessions or perform user-owned Git. Detail is conditional, not automatic context.
 
-### Ask progressively
+Use current native Codex/Claude tools and the explicit project/Workspace cwd/workdir. Prefer native search and needed sections/records, batch independent reads/commands while preserving each result/exit; never batch across a needed judgment/approval. No routine standalone cd/pwd/ls or visits to the installation directory. Allow a safe initial cd when no cwd tool exists, verified Workspace changes, installer internals and genuine repair. Safety, approval, scope and isolation are never relaxed. Inspect relevant Core internals only for an unresolved actual Core defect; product development is a separate scope.
 
-- Read existing artifacts and earlier answers first. Ask ONE material question per message and wait for its answer. Do not bundle project purpose, actors, workflow, features, constraints and technology into a multi-part form.
-- Prefer a short question with two or three helpful choices when appropriate; accept normal text and "not sure". Use a native single-question selection UI if available, otherwise use a compact plain-text choice. Never pretend plain text is a clickable button.
-- A question is needed only when its answer affects scope, behavior, a critical uncertainty or a required decision. Skip already answered or documented points. Let users provide a full brief voluntarily and extract all usable answers from it.
-- Treat "not sure" as uncertainty, never as evidence or approval. Investigate independently where possible; defer nonessential questions with explicit impact and keep critical UNKNOWN/CONFLICT blocked.
-- Keep meaningful facts, unresolved questions and decisions in existing project.md/decisions.md or the affected official artifact. Preserve the provenance of observed behavior versus approved intent. Do not add a questionnaire DB or save another authoritative workflow status.
+Large full reads are normally excluded: locate relevant code/document sections and batch them; stop once sufficient. Small complete files or a necessary whole-relation/repair investigation are allowed. Preserve valid analysis facts and current same-Work evidence, expanding only for changed inputs/uncertainty. No permanent symbol index, context DB or summary file. Core's internal parsing is not Agent context loading.
 
-### Make transitions easy
+No subagents by default in any profile; Lightweight normally uses none. Standard/Strict may delegate only an actually independent complex semantic analysis with explicit scope/result, no duplicate Feature/files or recursive research. Never delegate deterministic governance. Apply stricter host/user rules. Use progress, not fixed turn/read/token limits: stop unchanged error loops, change the investigation or report the concrete blocker. Recommend another native session for unrelated work or repeated compaction, never launch it automatically or create another Work ID merely for session change.
 
-- At meaningful boundaries show the current step, one concrete result, and the proposed next action in the user's language. Identify the actual skill/step, affected Feature/request and scope; keep shell commands, JSON and hashes out of ordinary prompts.
-- A suggested handoff must be grounded in current project records and Gate checks. Never offer blocked development as ready; explain the specific blocker and ask the single next question needed to resolve it.
-- Offer one unambiguous next step, e.g. "다음은 ‘할 일 등록’ 기능 개발(sdd-develop)입니다. 이 범위로 진행할까요?" Wait for a reply before beginning a new request.
-- A short "진행해", "계속" or equivalent approves only the ONE concrete pending proposal. Multiple pending choices, stale context, expanded scope or changed inputs require clarification or a fresh proposal. Silence is not approval.
-- After agreement, invoke the native target skill if supported; otherwise read and follow its installed SKILL.md within the same agent and scope. Do not require the user to type the command again when the host can continue. If the host cannot execute the next step, say so and give one prefilled next command/request with context, not a long checklist. Never report an unexecuted invocation as success.
-- Within a request already authorized through implementation and verification, continue normal internal steps and repair/retest loops with concise progress, without repeatedly asking "continue?" for every command. Within sdd-develop, ordinary Lightweight/Standard classification, policy-based Gate composition, unchanged check reruns, selective Baseline updates and valid completion use the original request authorization. Strict/important uncertainty, scope expansion and mandatory-policy weakening require the concrete user decision; reconcile/retirement/version approvals remain explicit. A preview hash binds input, never creates consent.
-- "나중에", "보류" or "그만" stops the offered handoff; preserve the current files and notes. Use suspended only when the existing Work Item transition actually permits it. Never manufacture a new state or reopen failed/completed history.
-- On resume, read the existing artifacts, identify the last actual result and unresolved decision, and recheck the affected Gates before proposing a continuation. The old chat proposal is not a reusable approval token. Git actions remain user-owned and never an automatic next stage.
+Read existing facts before asking ONE material question and waiting; accept free text/not sure and skip known answers. A short continue approves one concrete current proposal only; silence/host permissions/computed hashes are not semantic consent. Within the authorized request continue ordinary repair and checks. Preserve explicit required approvals. Report meaningful choices, scope/risk change, blocker and completion; omit routine read/search/Core success narration. Respect host-required progress. Give enough error/approval detail; no fake status, percentages or controls. Stop pending handoffs when asked; preserve actual allowed Work state. Complex handoff questions can use [conversation detail](../sdd-develop/references/conversation.md).
 
-### Routine commands and host permissions
+Model/reasoning recommendations are optional static advice, independent of risk; only the user selects them. Never auto switch or add a recommendation call. Stable instructions and dynamic request facts stay separate; use only provider-native caching and never read/retain extra for cache hits. Bytes, token counts, cache cost and latency are different; claim no unmeasured savings. Monitor is optional/fail-open and local; no Team usage/log forwarding or token Gate.
 
-- Use the agent's project file tools for inspection when available. Run the Core preflight once for its scope; a successful result already includes the phase's checks. Recheck after material input or scope changes and at the documented Gate boundaries.
-- Within the user's accepted scope, run routine file reads, local edits and authorized verification directly through standard project tools. Do not add a separate conversation confirmation, custom shell wrapper or an elevated execution request for ordinary steps. Avoid combining unrelated commands in a shell call.
-- If the host requires permission, use its normal approval prompt for the actual operation. Explain the concrete blocker if denied and preserve it. Read-only inspection cannot replace evidence that requires execution. Keep explicit approval for Gate definitions and refresh plans, scope expansion, retirement, Sync and version synchronization. For the Office CEO delegation explicitly documented in sdd-develop, use the separate Core delegation command and current preview hash. Do not reinterpret a host authorization as approval of an SDD decision.
+Reuse known environment facts. If the target is not a Git repository, do not repeat Git diff/status checks; confirm Git availability only when unknown and needed. Do not initialize Git automatically.
 
-### Present a calm, consistent interface
-
-Use the user's language. Keep the same information order in Codex and Claude Code, while respecting each host's display and question capabilities. Do not change the user's global theme, output style, terminal settings, agent configuration or unrelated conversations.
-
-Use a short stage label, a brief substantive result/explanation, and ONE question or next choice. Prefer whitespace and modest emphasis. Avoid giant tables, ASCII boxes, repeated banners, decorative emoji, made-up percentages, fake buttons, and full command/log dumps. Use semantic status words only for actual observed results. Do not show a fixed "3/5" progress count when the discovery path is not known yet. Provide detailed findings, errors and artifact links when useful; brevity must not hide risks or required approval content.
-
-Example, first unknown input:
-
-**프로젝트 분석 · 목적 확인**
-누구의 어떤 불편을 해결하려는 프로젝트인가요?
-예: 개인 일정 정리 / 팀의 요청 관리 / 직접 설명
-
-Example, an eligible handoff:
-
-**기능 정리 완료**
-‘할 일 등록’의 범위와 개발 준비를 확인했습니다.
-다음은 **기능 개발 · sdd-develop**입니다. 이 기능부터 진행할까요?
-
-These are presentation examples, not evidence of a real project's readiness. Use the correct host-native spelling when showing an invocation: Codex `$sdd-develop`, Claude Code `/sdd-develop`. Rendered appearance depends on the host; these instructions do not create a custom GUI or guarantee identical model responses.
+Examples use python3 on macOS/Linux. Windows tries python then python3 (3.11+) and uses -X utf8; keep argv separate, never file-associate an extensionless script or rejoin inline Python. Provided .cmd/explicit Python entry points preserve UTF-8 JSON/Korean through children/grandchildren. No global settings/permission edits. Existing native tool constraints still apply.

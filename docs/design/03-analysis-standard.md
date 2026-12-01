@@ -2,6 +2,8 @@
 
 `sdd-init`은 공식 설치 상태, constitution, 분석 범위와 기존 산출물을 먼저 확인한다. 초기 질문은 [대화형 진행](conversation-flow.md)에 따라 지금 필요한 한 항목씩 묻고 기존 답과 자료를 재사용한다. 질문 순서를 이유로 기존 분석·Discovery Gate를 생략하지 않는다.
 
+정상 개발 중 기존 분석 입력이 바뀌면 develop-run이 읽기 전용 변경 참조와 이전 대상/의존 판단을 반환하고 실제 의미 재확인을 기다린다. 확인 결과는 같은 명령의 analysis 입력으로 기존 record_analysis에 전달할 수 있다. 별도 분석 엔진·자동 해시 갱신/READY는 없으며 기존 analysis-record도 호환한다. not_started·핵심 UNKNOWN/CONFLICT·complete의 모든 활성 보고서 조건은 유지한다. [공개 입력·반환 계약](07-agent-runtime.md).
+
 | 경로 | 분석 순서 | 검증 초점 |
 | --- | --- | --- |
 | Greenfield | 공식 `specify`로 초기 명세 → 전체 업무 흐름 분석 → 잠정 Feature 분리 → 공식 `clarify`를 재사용하는 반복 상세화 → Discovery Gate → Feature 확정 | 업무 흐름, 요구사항·수용 시나리오와 Feature 경계의 일관성 |
@@ -53,7 +55,7 @@ flowchart TD
 
 ### 현재 Core 제출 계약
 
-`sdd-core discovery-gate PLAN.json`은 `mode`(`greenfield` 또는 `brownfield`), `candidate`(잠정명 또는 초안 경로), `checks`를 받는다. 두 경로 모두 `scope`, `boundaries`, `requirements`, `spec_quality`를 제출하고, Greenfield는 `workflow`, Brownfield는 `current_behavior`를 추가한다. 각 점검에는 `status`(`verified`, `condition`, `blocked`)와 구체적인 `evidence`를 기록한다. 미해결 항목에는 `next_step`을 추가한다. 비핵심이라는 근거와 `critical: false`가 있는 `condition`만 조건부로 처리한다. Core의 출력은 후보, 판정, 미해결 항목이다. 이미 확정한 Feature는 기존 ID를 유지한다. 신규 후보에는 `--issue-id`로 READY가 확인될 때만 UUID가 반환된다.
+`sdd-core discovery-gate --stdin`은 `mode`(`greenfield` 또는 `brownfield`), `candidate`(잠정명 또는 초안 경로), `checks`를 받는다. 두 경로 모두 `scope`, `boundaries`, `requirements`, `spec_quality`를 제출하고, Greenfield는 `workflow`, Brownfield는 `current_behavior`를 추가한다. 각 점검에는 `status`(`verified`, `condition`, `blocked`)와 구체적인 `evidence`를 기록한다. 미해결 항목에는 `next_step`을 추가한다. 비핵심이라는 근거와 `critical: false`가 있는 `condition`만 조건부로 처리한다. Core의 출력은 후보, 판정, 미해결 항목이다. 이미 확정한 Feature는 기존 ID를 유지한다. 신규 후보에는 `--issue-id`로 READY가 확인될 때만 UUID가 반환된다.
 
 ## 초기 분석 상태와 개발 진입
 
@@ -78,7 +80,7 @@ Gate를 통과한 Feature에 공식 계획과 필요한 설계 자료(`research.
 
 ## 분석 기록의 CLI 계약
 
-`analysis-record PLAN.json`은 status, unanalysed(범위 설명 배열), paths(실제 입력 파일), evidence(실제 증거 참조 배열), features(UUID별 분석 객체)를 받는다. 각 Feature 분석은 `discovery`(mode/candidate/checks)와 비어 있지 않은 `dependencies` 영향 판정 배열을 포함한다. 영향 판정은 assessment/evidence 및 필요한 critical을 기록한다. 전체 complete를 기록하려면 모든 활성 Feature의 근거가 준비돼 있어야 한다.
+`analysis-record --stdin`은 status, unanalysed(범위 설명 배열), paths(실제 입력 파일), evidence(실제 증거 참조 배열), features(UUID별 분석 객체)를 받는다. 각 Feature 분석은 `discovery`(mode/candidate/checks)와 비어 있지 않은 `dependencies` 영향 판정 배열을 포함한다. 영향 판정은 assessment/evidence 및 필요한 critical을 기록한다. 전체 complete를 기록하려면 모든 활성 Feature의 근거가 준비돼 있어야 한다.
 
 분석이 기록되는 features.yaml 자체를 입력으로 삼지 않고 원본 명세·계약·조사 자료를 지정한다. 입력·증거 해시, 분석 범위와 기능별 구조 해시가 현재 자료와 일치해야 유효하다. 다른 범위는 미분석으로 남겨도 되지만 대상의 핵심 의존 안전성을 근거로 검증해야 한다. 기록 후 `develop-check UUID ...`로 판정하며 실제 개발 가능 플래그는 저장하지 않는다.
 

@@ -1,14 +1,17 @@
 import json
+import os
 import sys
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 import subprocess
 import unittest
 from unittest.mock import patch
+from uuid import UUID
 
 from sdd_core.setup import setup, SETUP
-from sdd_core.version_sync import PROJECT, RUNNER, install_skills
-from sdd_core.baseline import scaffold
+from sdd_core.version_sync import PROJECT, RUNNER, install_skills, runner_bytes
+from sdd_core.baseline import ensure_project_id, scaffold, validate
 
 
 class SetupTest(unittest.TestCase):
@@ -33,6 +36,49 @@ class SetupTest(unittest.TestCase):
     def run_setup(self, action='install', **kwargs):
         return setup(self.root, action, 'codex', yes=True, emit=lambda value: None, **kwargs)
 
+    def test_bootstrap_can_defer_completion_without_suppressing_stage_progress(self):
+        messages = []
+        result = setup(self.root, 'install', 'codex', yes=True, emit=messages.append, announce_completion=False)
+        self.assertEqual(result['status'], 'complete')
+        self.assertTrue(any('3/3' in message for message in messages))
+        self.assertFalse(any('완료했습니다' in message or '$sdd-init' in message for message in messages))
+
+    def test_scaffold_preserves_project_identity(self):
+        from sdd_core.records import read_document
+
+        (self.root / '.specify').mkdir()
+        scaffold(self.root)
+        identity = read_document(self.root, 'features.yaml')['project_id']
+        self.assertEqual(UUID(identity).version, 4)
+        scaffold(self.root)
+        self.assertEqual(read_document(self.root, 'features.yaml')['project_id'], identity)
+
+        clone = self.root / 'renamed-clone'
+        copytree(self.root / '.specify', clone / '.specify')
+        self.assertEqual(ensure_project_id(clone), identity)
+        self.assertNotEqual(ensure_project_id(clone, fork_from=identity), identity)
+        self.assertEqual(ensure_project_id(self.root), identity)
+
+        separate = self.root / 'separate-project'
+        (separate / '.specify').mkdir(parents=True)
+        scaffold(separate)
+        self.assertNotEqual(read_document(separate, 'features.yaml')['project_id'], identity)
+
+    def test_legacy_baseline_can_receive_identity_on_demand(self):
+        from sdd_core.records import read_document, write_document
+
+        (self.root / '.specify').mkdir()
+        scaffold(self.root)
+        legacy = read_document(self.root, 'features.yaml')
+        del legacy['project_id']
+        write_document(self.root, 'features.yaml', legacy)
+
+        validate(self.root)
+        identity = ensure_project_id(self.root)
+        self.assertEqual(ensure_project_id(self.root), identity)
+        expected = dict(legacy, project_id=identity)
+        self.assertEqual(read_document(self.root, 'features.yaml'), expected)
+
     def test_empty_install_and_repeat_update_need_no_json_or_manual_core_commands(self):
         self.assertEqual(self.run_setup()['status'], 'complete')
         self.assertTrue((self.root / RUNNER).is_file())
@@ -41,6 +87,58 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(self.run_setup('update')['status'], 'complete')
         self.assertEqual(baseline, {p.name: p.read_bytes() for p in (self.root / '.specify/baseline').iterdir()})
         self.assertIn(('integration', 'upgrade', 'codex'), self.calls)
+
+    def test_update_rejects_saved_flask_server_before_official_changes(self):
+        self.run_setup()
+        saved = json.loads((self.root / SETUP).read_text())
+        saved['check'] = ['.venv/bin/python', '-m', 'flask', '--app', 'app', 'run']
+        (self.root / SETUP).write_text(json.dumps(saved))
+        calls = list(self.calls)
+        with self.assertRaisesRegex(ValueError, 'Flask 서버 실행.*--check'):
+            self.run_setup('update')
+        self.assertEqual(self.calls, calls)
+        self.assertEqual(json.loads((self.root / SETUP).read_text()), saved)
+
+    def test_explicit_pass_skips_app_check_without_clearing_existing_restriction(self):
+        self.run_setup()
+        marker_path = self.root / PROJECT
+        marker = json.loads(marker_path.read_text())
+        marker['quality']['global_blocked'] = True
+        marker_path.write_text(json.dumps(marker))
+        command = ['.venv/bin/python', '-m', 'flask', '--app', 'app', 'run']
+        settings = json.loads((self.root / SETUP).read_text())
+        settings['check'] = command
+        (self.root / SETUP).write_text(json.dumps(settings))
+        messages = []
+        result = setup(self.root, 'update', 'codex', yes=True, check='pass', emit=messages.append)
+        self.assertEqual(result['status'], 'complete')
+        self.assertTrue(any('앱 테스트·빌드 검사는 실행하지 않았습니다.' in message for message in messages))
+        self.assertEqual(json.loads((self.root / SETUP).read_text())['check'], command)
+        self.assertEqual(json.loads(marker_path.read_text())['quality'], marker['quality'])
+
+    def test_retry_recognizes_interrupted_managed_runner_but_preserves_user_edit(self):
+        self.run_setup()
+        with TemporaryDirectory() as folder:
+            cache = Path(folder).resolve()
+            environment = cache / ('runtime-' + 'a' * 20)
+            executable = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+            package = environment / 'site-packages'
+            executable.parent.mkdir(parents=True)
+            executable.touch()
+            (package / 'sdd_core').mkdir(parents=True)
+            (package / 'sdd_core/cli.py').touch()
+            (environment / '.ready').write_text('a' * 64)
+            (self.root / SETUP).write_text(json.dumps({'agent': 'codex', 'check': None}))
+            runner = self.root / RUNNER
+            managed = runner_bytes(str(executable), str(package))
+            runner.write_bytes(managed + b'# local edit\n')
+            with patch.dict(os.environ, {'SPEC_THREAD_CACHE': str(cache)}):
+                with self.assertRaisesRegex(ValueError, 'Core 실행 파일이 사용자 수정본'):
+                    self.run_setup('update', check='pass')
+                self.assertTrue(runner.read_bytes().endswith(b'# local edit\n'))
+                runner.write_bytes(managed)
+                self.assertEqual(self.run_setup('update', check='pass')['status'], 'complete')
+            self.assertEqual(runner.read_bytes(), runner_bytes())
 
     def test_runner_works_from_project_without_path_or_pythonpath_setup(self):
         self.run_setup()
@@ -104,6 +202,71 @@ class SetupTest(unittest.TestCase):
         self.run_setup('update', ask=lambda _: self.fail('should not prompt'))
         saved = json.loads((self.root / SETUP).read_text())
         self.assertEqual(saved['check'], [sys.executable, 'check.py'])
+
+    def install_registered_check(self):
+        from sdd_core.records import read_document,write_document
+        self.run_setup()
+        identifier='01951d7f-b507-7200-8000-000000000001'
+        spec=self.root/'specs/feature';spec.mkdir(parents=True)
+        for name in ('spec.md','plan.md','tasks.md'):(spec/name).write_text('# Existing intent\n')
+        (self.root/'basis.md').write_text('Existing verification policy\n')
+        (self.root/'check.py').write_text("from pathlib import Path; assert Path('templates/page.html').read_text()=='original'; p=Path('runs.log'); p.write_text((p.read_text() if p.exists() else '')+'run\\n')\n")
+        (self.root/'templates').mkdir();(self.root/'templates/page.html').write_text('original')
+        document=read_document(self.root,'features.yaml')
+        document['features']=[{'id':identifier,'name':'Feature','status':'active','spec_path':'specs/feature','dependencies':[]}]
+        write_document(self.root,'features.yaml',document)
+        command=[sys.executable,'check.py']
+        gate={'id':'existing-tests','rationale':'Existing project check','targets':'$scope','required':True,'mandatory':True,
+              'profiles':['lightweight','standard','strict'],'required_for':['verify'],'kind':'command','command':command,
+              'paths':['check.py'],'evidence':['$execution'],'evidence_requirement':'Real execution log'}
+        policy={'schema_version':1,'status':'configured','reason':'Existing check','basis':['basis.md'],'project':{'gates':[gate]},'features':{}}
+        write_document(self.root,'verification.yaml',policy)
+        return policy,gate
+
+    def test_default_update_reuses_registered_checks_without_prompt_or_duplicates(self):
+        from copy import deepcopy
+        from sdd_core.records import write_document
+        policy,gate=self.install_registered_check()
+        duplicate=deepcopy(gate);duplicate['id']='same-command';policy['project']['gates'].append(duplicate)
+        write_document(self.root,'verification.yaml',policy)
+        result=self.run_setup('update',ask=lambda _:self.fail('registered check should not prompt'))
+        self.assertEqual((self.root/'runs.log').read_text(),'run\n')
+        self.assertEqual(result['app_validation'],{'status':'passed','source':'verification_policy'})
+        saved=json.loads((self.root/SETUP).read_text());self.assertIsNone(saved['check'])
+        self.assertEqual(saved['app_validation'],result['app_validation'])
+
+    def test_registered_default_replaces_saved_server_with_real_check(self):
+        self.install_registered_check()
+        settings=json.loads((self.root/SETUP).read_text());settings['check']=['flask','run']
+        (self.root/SETUP).write_text(json.dumps(settings))
+        result=self.run_setup('update',ask=lambda _:self.fail('registered policy should not prompt'))
+        self.assertEqual(result['app_validation']['source'],'verification_policy')
+        self.assertIsNone(json.loads((self.root/SETUP).read_text())['check'])
+        self.assertEqual((self.root/'runs.log').read_text(),'run\n')
+
+    def test_saved_valid_check_is_preserved_alongside_current_policy(self):
+        self.install_registered_check()
+        (self.root/'extra.py').write_text("from pathlib import Path; Path('extra.log').write_text('passed')\n")
+        settings=json.loads((self.root/SETUP).read_text());settings['check']=[sys.executable,'extra.py']
+        (self.root/SETUP).write_text(json.dumps(settings))
+        result=self.run_setup('update',ask=lambda _:self.fail('should not prompt'))
+        self.assertEqual(result['app_validation']['source'],'saved_and_policy')
+        self.assertEqual((self.root/'extra.log').read_text(),'passed')
+        self.assertEqual((self.root/'runs.log').read_text(),'run\n')
+        self.assertEqual(json.loads((self.root/SETUP).read_text())['check'],[sys.executable,'extra.py'])
+
+    def test_skip_is_explicit_once_and_next_default_runs_policy_and_blocks_failure(self):
+        self.install_registered_check()
+        result=self.run_setup('update',check='pass')
+        self.assertEqual(result['app_validation']['status'],'skipped')
+        self.assertFalse((self.root/'runs.log').exists())
+        # The next normal update executes the real check and detects a broken template.
+        (self.root/'templates/page.html').write_text('broken')
+        with self.assertRaisesRegex(ValueError,'품질 검사'):
+            self.run_setup('update',ask=lambda _:self.fail('registered policy should be used'))
+        saved=json.loads((self.root/SETUP).read_text())
+        self.assertEqual(saved['app_validation']['status'],'failed')
+        self.assertTrue(json.loads((self.root/PROJECT).read_text())['quality']['global_blocked'])
 
     def test_quality_failure_is_not_reported_as_success(self):
         (self.root / 'check.py').write_text('raise SystemExit(3)\n')

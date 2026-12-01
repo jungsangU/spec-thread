@@ -25,6 +25,9 @@ class LifecycleGateTest(unittest.TestCase):
         (self.root / ".specify").mkdir()
         install_skills(self.root, "codex")
         scaffold(self.root)
+        if getattr(self, "register_fixture_developer", True):
+            from sdd_core.work_items import set_developer_profile
+            set_developer_profile(self.root, A, "Fixture Developer")
         self.write("basis.md", "Requirement and test selection evidence\n")
         from sdd_core.verification import empty_registry
         policy = empty_registry()
@@ -71,14 +74,31 @@ class LifecycleGateTest(unittest.TestCase):
         result = self.cli("analysis-record", self.plan("analysis.json", self.analysis))
         self.assertEqual(result[0], 0, result[2])
 
-    def start(self):
+    def start(self, *options):
         self.analyze()
-        result = self.cli("start", A)
+        result = self.cli("start", A, *options)
         self.assertEqual(result[0], 0, result[2])
         identifier = result[1].strip()
         from verification_fixture import prepare
         prepare(self.root, identifier)
         return identifier
+
+    def test_new_direct_work_requires_assignee_and_keeps_local_state_in_project(self):
+        from sdd_core.concurrency import local_state_path
+        self.analyze()
+        state = local_state_path(self.root)
+        (state / 'developer-profile.json').unlink()
+        with patch('sdd_core.workspaces.runtime_path', side_effect=AssertionError('external runtime access')):
+            code, _, error = self.cli('start', A)
+            self.assertEqual(code, 1)
+            self.assertIn('담당자 이름이 등록되지 않았습니다', error)
+            self.assertEqual(self.cli('developer-profile', A, 'pass')[0], 1)
+            self.assertEqual(self.cli('developer-profile', A, 'Fixture Author')[0], 0)
+            self.assertEqual(self.cli('start', A)[0], 0)
+        item = read_document(self.root, 'work-items.yaml')['work_items'][0]
+        self.assertEqual(item['developer']['name'], 'Fixture Author')
+        self.assertTrue((state / 'metadata.lock').is_file())
+        self.assertEqual((state / '.gitignore').read_text(), '*\n')
 
     def command_gate(self, stage="complete", command=None):
         return {
@@ -167,16 +187,35 @@ class LifecycleGateTest(unittest.TestCase):
     def test_new_work_item_cannot_enter_without_gate_set(self):
         identifier = self.start()
         self.assertEqual(self.cli("transition", identifier, "in_progress")[0], 1)
+        result = self.cli("team-snapshot")
+        self.assertEqual(result[0], 0, result[2])
+        self.assertFalse(any(row["kind"] == "work_item" for row in json.loads(result[1])["records"]))
 
     def test_required_gate_pass_and_completed_history(self):
+        self.assertEqual(self.cli("developer-profile", A, "Developer")[0], 0)
         identifier = self.start()
+        self.assertEqual(self.cli("developer-profile", B, "Developer")[0], 0)
         self.define(identifier, [self.command_gate()])
         self.assertEqual(self.cli("transition", identifier, "in_progress")[0], 0)
         self.assertEqual(self.cli("complete", identifier, self.completion())[0], 1)
         result = self.cli("gate-run", identifier, "project-tests")
         self.assertEqual(result[0], 0, result[2])
-        self.assertEqual(self.cli("complete", identifier, self.completion())[0], 0)
+        completion = self.completion()
+        plan = json.loads(Path(completion).read_text(encoding="utf-8"))
+        context = {"objective": "Preserve the original result", "special_logic_changes": "Keep one retry"}
+        plan["development_context"] = context
+        completion = self.plan("complete.json", plan)
+        self.assertEqual(self.cli("complete", identifier, completion)[0], 0)
         history = read_document(self.root, "work-items.yaml")
+        completed = history["work_items"][0]
+        self.assertEqual(completed["developer"], {"id": A, "name": "Developer"})
+        self.assertEqual(completed["development_context"], context)
+        self.assertLessEqual(completed["started_at"], completed["completed_at"])
+        snapshot = self.cli("team-snapshot")
+        self.assertEqual(snapshot[0], 0, snapshot[2])
+        projected_work = next(row["content"] for row in json.loads(snapshot[1])["records"] if row["id"] == identifier)
+        self.assertNotIn("gate_results", projected_work)
+        self.assertEqual(projected_work["validation"]["gates"], [{"id": "project-tests", "status": "PASS"}])
         self.write("app.py", "value = 2\n")
         self.assertEqual(self.cli("stage-check", identifier, "complete")[0], 1)
         self.assertEqual(history, read_document(self.root, "work-items.yaml"))

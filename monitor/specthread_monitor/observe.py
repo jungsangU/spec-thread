@@ -185,7 +185,7 @@ def gates(root, document, item, budget):
         if not isinstance(identifier, str) or type(required) is not bool:
             raise ValueError("잘못된 Gate 기록")
         rows.append({"id": identifier, "required": required,
-                     **{key: definition[key][:1000] for key in ("rationale", "kind", "method") if isinstance(definition.get(key), str)},
+                     **{key: definition[key][:1000] for key in ("rationale", "kind", "method", "test_level", "test_reason") if isinstance(definition.get(key), str)},
                      "recorded": status if isinstance(status, str) else "UNKNOWN",
                      "current": current if isinstance(current, str) else ("UNKNOWN" if current is not None else None),
                      "historical": historical, "runs": len(runs),
@@ -230,6 +230,31 @@ def profile_summary(item):
         'revisions': len(state['revisions']),
         'steps': {name: history[-1].get('status') for name, history in state.get('steps', {}).items() if isinstance(history, list) and history and isinstance(history[-1], dict)},
     }
+
+
+def work_context(row):
+    fields={'background','objective','requirements','constraints','direction','decisions','changes','special_logic_changes','outcome','unresolved'}
+    result={}
+    for key in ('request_context','development_context'):
+        value=row.get(key)
+        result[key]={k:v[:20000] for k,v in value.items() if k in fields and isinstance(v,str)} if isinstance(value,dict) else {}
+    developer=row.get('developer')
+    if isinstance(developer,dict):result['developer']={k:developer[k] for k in ('id','name') if isinstance(developer.get(k),str)}
+    for key in ('started_at','completed_at'):
+        if isinstance(row.get(key),str):result[key]=row[key]
+    try:
+        start=datetime.fromisoformat(row['started_at']);end=datetime.fromisoformat(row['completed_at']) if row.get('completed_at') else datetime.now(timezone.utc)
+        if start.utcoffset() is not None and end.utcoffset() is not None:result['elapsed_seconds']=max(0,(end-start).total_seconds())
+    except (ValueError,KeyError,TypeError):pass
+    def seconds(value):
+        import math
+        return value if type(value) in (int,float) and math.isfinite(value) and value>=0 else 0
+    results=row.get('gate_results',{})
+    result['verification_seconds']=sum(seconds(run.get('execution',{}).get('duration_seconds')) for history in results.values() if isinstance(history,list) for run in history if isinstance(run,dict) and not run.get('reused_from') and isinstance(run.get('execution'),dict)) if isinstance(results,dict) else 0
+    verification=row.get('verification',{})
+    steps=verification.get('steps',{}) if isinstance(verification,dict) else {}
+    result['procedure_seconds']={name:sum(seconds(record.get('elapsed_seconds')) for record in history if isinstance(record,dict) and not record.get('reused_from')) for name,history in steps.items() if isinstance(history,list)} if isinstance(steps,dict) else {}
+    return result
 
 
 def project_records(root):
@@ -282,7 +307,7 @@ def project_records(root):
             gates_rows, issue = [], "Gate 기록 형식을 읽을 수 없습니다"
         items.append({**{key: row.get(key) for key in (
             "id", "status", "declared_features", "actual_features", "related_work_items",
-        )}, "gates": gates_rows, "gate_issue": issue, "verification": profile_summary(row)})
+        )}, "gates": gates_rows, "gate_issue": issue, "verification": profile_summary(row), **work_context(row)})
     # Project totals include every persisted Work Item, independently of session life
     # and the detailed list's 100-row limit. Unread open evidence stays UNKNOWN.
     by_id = {item["id"]: item for item in items}
@@ -319,7 +344,8 @@ def project_records(root):
 
 
 def installation(root):
-    paths = [PROJECT, RUNNER]
+    setup_path=".specify/spec-thread-install.json"
+    paths = [PROJECT, RUNNER,setup_path]
     for agent in FOLDERS:
         paths.append(skill_marker(agent))
         paths.extend(skill_path(agent, name) for name in (*ACTIVE, RETIRED))
@@ -328,6 +354,10 @@ def installation(root):
     record = read_marker(root, PROJECT)
     if record is None:
         return None
+    setup=read_marker(root,setup_path) or {}
+    app_validation=setup.get('app_validation',{})
+    app_check=app_validation.get('status') if isinstance(app_validation,dict) else None
+    if app_check not in ('passed','skipped','failed','pending','structure_only'):app_check=None
     quality = record.get("quality", {})
     if not isinstance(quality, dict):
         raise ValueError("잘못된 품질 기록")
@@ -346,7 +376,7 @@ def installation(root):
         installation_status = "MATCH"
     except ERRORS:
         installation_status = "UNVERIFIED"
-    return {"agent": agent if isinstance(agent, str) else None,
+    return {"app_validation":app_check,"agent": agent if isinstance(agent, str) else None,
             "core_version": version if isinstance(version, str) else None,
             "record_integrity": installation_status,
             "quality_available": quality_available, "global_blocked": global_blocked if quality_available else None,

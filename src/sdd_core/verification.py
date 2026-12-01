@@ -22,6 +22,7 @@ def empty_registry():
 
 def validate_registry(root, document):
     from .gates import STAGES
+    from .evidence import validate_test_contract
     if type(document.get('schema_version')) is not int or document['schema_version'] != 1:
         raise ValueError('verification.yaml 미지원 schema_version')
     if document.get('status') not in ('unconfigured', 'configured'):
@@ -38,6 +39,7 @@ def validate_registry(root, document):
         seen = set()
         for gate in sequence(mapping(section, '검증 범위').get('gates'), 'gates'):
             mapping(gate, '검증 정의')
+            validate_test_contract(root,gate)
             identifier = nonempty(gate.get('id'), 'Gate ID')
             if identifier in seen:
                 raise ValueError('같은 범위에 중복 Gate ID가 있습니다')
@@ -136,7 +138,9 @@ def profile_preview(root, identifier, plan):
     check_findings(findings)
     risks = mapping(plan.get('risks'), 'risks')
     if set(risks) != set(RISKS) or any(type(value) is not bool for value in risks.values()):
-        raise ValueError('모든 계약·의존성 위험 항목을 boolean으로 판단하세요')
+        missing=sorted(set(RISKS)-set(risks));extra=sorted(set(risks)-set(RISKS))
+        invalid=sorted(name for name,value in risks.items() if type(value) is not bool)
+        raise ValueError(f'모든 계약·의존성 위험 항목을 boolean으로 판단하세요. missing={missing}, unknown={extra}, non_boolean={invalid}. describe develop-run으로 계약을 확인하세요. 미평가 위험을 false로 채우지 마세요.')
     risks = dict(risks)
     previous = item.get('verification', {}).get('revisions', [])
     old = profile_record(item) if previous else None
@@ -297,6 +301,7 @@ def record_step(root, identifier, name, plan):
         source = mapping(plan.get('source'), '공식 결과 원본 참조')
         if source.get('step') != name or type(source.get('index')) is not int or source['index'] < 0:
             raise ValueError('서로 다른 목적의 공식 절차를 대체할 수 없습니다')
+        if source.get('work_item')!=identifier:raise ValueError('다른 Work Item의 공식 PASS는 재사용할 수 없습니다')
         _, original = work_item(root, source.get('work_item'))
         prior = original.get('verification', {}).get('steps', {}).get(name, [])
         if source['index'] >= len(prior):

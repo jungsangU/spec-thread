@@ -12,11 +12,11 @@ import stat
 import time
 import secrets
 
-from .concurrency import project_lock, runtime_path
+from .concurrency import LOCAL_STATE, project_lock, runtime_path
 from .evidence import content_hash
 from .records import merge_changes
 
-EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.spec-thread-runtime', '.spec-thread-locks'}
+EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.spec-thread-runtime', '.spec-thread-locks', LOCAL_STATE}
 TERMINAL = {'completed', 'failed'}
 
 
@@ -64,7 +64,7 @@ def registry(root):
 
 def active(root):
     from .records import read_document
-    items=registry(root)['items']
+    items=registry(root)['items'] if config(root)['mode']=='isolated' else {}
     work=read_document(root,'work-items.yaml')['work_items']
     return [row['id'] for row in work if row['status'] not in TERMINAL] + [id for id,row in items.items() if row['state'] not in ('integrated','discarded')]
 
@@ -505,7 +505,7 @@ def publish(root,identifier,expected, *, fault=None, source_manifest=None,source
             path=source/'.specify/baseline/work-items.yaml'
             base_doc=load(runtime_path(root)/'source-work-items.json')
             if base_doc is None:raise ValueError('통합 기준 관리 스냅샷이 없습니다')
-            merged=merge_changes(base_doc,yaml.load(path.read_text(),Loader=BaselineLoader),yaml.load((root/'.specify/baseline/work-items.yaml').read_text(),Loader=BaselineLoader))
+            merged=merge_changes(base_doc,yaml.load(path.read_text(encoding='utf-8'),Loader=BaselineLoader),yaml.load((root/'.specify/baseline/work-items.yaml').read_text(encoding='utf-8'),Loader=BaselineLoader))
             path.write_text(yaml.safe_dump(merged,allow_unicode=True,sort_keys=False),encoding='utf-8')
         final=tree(source);final.pop('.specify/workspace.json',None);final_dirs=directory_tree(source)
         backup=runtime_path(root)/'backup'/identifier;backup.mkdir(parents=True,exist_ok=True)
@@ -615,11 +615,7 @@ def _integrate_once(root,identifier,plan=None):
         final_item['integration']={'state':'integrated','source_snapshot':preview['source'],
                                    'wait_seconds':registry(root)['items'][identifier].get('wait_seconds',0)}
         write_document(target,'work-items.yaml',document)
-        completion=target/'.specify/integration-completion.json'
-        save(completion,plan['completion'])
-        try:
-            complete_work(target,identifier,completion)
-        finally:completion.unlink(missing_ok=True)
+        complete_work(target,identifier,plan['completion'])
         try:publish(root,identifier,preview['source'],source_manifest=preview['source_manifest'],source_directories=preview['source_directories'])
         except BaseException:
             if (runtime_path(root)/'transaction.json').exists():recover(root)
@@ -669,6 +665,8 @@ def guard(root, operation, identifier=None):
     """Cooperative Core guard; native file tools must obey the adapter scope."""
     ref=reference(root)
     if ref:
+        if operation in ('project-id','developer-profile'):
+            raise ValueError('프로젝트 ID와 개발자 프로필은 Original Project에서 관리합니다')
         if operation=='complete':raise ValueError('Isolated 작업은 원본 통합 성공 전 completed로 전환할 수 없습니다')
         row=registry(Path(ref['origin']))['items'][ref['work_item']]
         if row['agent_entry'] is None:
@@ -690,13 +688,14 @@ def guard(root, operation, identifier=None):
             item=next((row for row in read_document(root,'work-items.yaml')['work_items'] if row['id']==identifier),None)
             if item and item.get('kind')=='reconciliation' and operation in ('transition','gates','gate-run','gate-refresh','stage-check','complete'):
                 return
-    if config(root)['mode']=='isolated' and not active(root) and operation in ('analysis-record','feature-register','baseline-write','source-map','scaffold'):return
-    if config(root)['mode']=='isolated' and operation not in ('start','mode','workspace','status','validate','version-check','preflight','develop-check','fingerprint','office-approval','uuid'):
+    if config(root)['mode']=='isolated' and not active(root) and operation in ('analysis-record','feature-register','baseline-write','source-map','scaffold','project-id','developer-profile'):return
+    if config(root)['mode']=='isolated' and operation not in ('start','mode','workspace','status','validate','version-check','preflight','develop-check','fingerprint','office-approval','uuid','developer-profile-status'):
         raise ValueError('Isolated Mode 원본 직접 개발을 차단합니다. 등록 Workspace를 사용하세요')
 
 
 def update_blockers(root):
     if (root/'.specify/workspace.json').exists():return ['Workspace 내부 Core 업데이트 금지']
+    if config(root)['mode'] != 'isolated':return []
     data=registry(root)
     return [id for id,row in data['items'].items() if row['state'] not in ('integrated','discarded')] + (['transaction'] if (runtime_path(root)/'transaction.json').exists() else [])
 
@@ -831,16 +830,22 @@ def cleanup(root,confirm=None):
         return {'status':'cleaned','paths':candidates}
 
 
-def start_discovery(root,identifier):
-    from .baseline import validate
+def start_discovery(root,identifier, *, request_context=None):
+    from .baseline import validate, validate_work_item
     from .records import read_document,write_document
+    from .work_items import capture_developer
     with project_lock(root):
         validate(root)
         if config(root)['mode']!='isolated':raise ValueError('격리 Discovery는 Isolated Mode에서만 사용합니다')
         document=read_document(root,'work-items.yaml')
         if any(item['id']==identifier for item in document['work_items']):raise ValueError('중복 Work Item')
-        document['work_items'].append({'id':identifier,'status':'pending','declared_features':[],
-                                       'actual_features':[],'related_work_items':[],'discovery_pending':True})
+        item={'id':identifier,'status':'pending','declared_features':[],
+              'actual_features':[],'related_work_items':[],'discovery_pending':True}
+        capture_developer(root,item)
+        if request_context:
+            item['request_context'] = request_context
+        validate_work_item(root, item, set(), set())
+        document['work_items'].append(item)
         write_document(root,'work-items.yaml',document)
 
 

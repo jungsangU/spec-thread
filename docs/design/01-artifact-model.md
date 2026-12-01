@@ -29,6 +29,14 @@ Source Map은 확정 Feature를 주요 구현·계약 파일 경로에 연결하
 
 `schema_version`은 Baseline 데이터 구조를 식별하며 Core 배포 버전과 독립적이다. 확장 메타데이터는 `.specify/baseline/`에 둔다. Core는 읽을 수 있는 구조와 변환 규칙을 확인한다. 미지원 스키마 또는 필요한 변환 규칙이 없으면 동기화를 차단한다. 기존 Core 누적 마이그레이션 체계를 재사용하고 별도 릴리스·변환 엔진을 만들지 않는다.
 
+새 Baseline은 `features.yaml` 최상위에 프로젝트의 영구 UUID를 `project_id`로 저장한다. 같은 프로젝트를 이름 변경하거나 경로 이동 또는 복제할 때 이 값을 함께 보존한다. 이전 Baseline은 이 필드 없이도 사용할 수 있다. 기존 프로젝트에서 `.specify/sdd-core project-id`를 명시적으로 실행하면 UUID를 한 번 생성하고, 이후 실행은 저장된 값을 출력한다. 프로젝트의 여러 Clone에서 같은 ID를 쓰려면 원본에 한 번 생성한 값을 프로젝트의 공식 기록과 함께 공유한다. 독립 프로젝트로 분기한 로컬 사본에는 `project-id --fork-from 기존_UUID`를 명시적으로 사용한다.
+
+일반 개발 Work Item은 최초 `in_progress` 전이에서 UTC `started_at`을 기록하고, `completed` 전이에서 UTC `completed_at`을 기록한다. 일시 중지와 재개는 시작 시각을 유지한다. 기존 기록에 시각을 소급 생성하지 않는다.
+
+`.specify/sdd-core developer-profile UUID 이름`으로 프로젝트의 담당자를 등록한다. 로컬 프로필은 원본 프로젝트의 `.specify/.spec-thread-local/`에 저장되며 Git과 Isolated 복제에서 제외한다. 새 Work Item은 담당자 등록이 필요하며, 당시 프로필의 UUID와 표시 이름을 기록한다. 업데이트 중 이전 Runtime의 등록 정보를 읽을 수 있으면 로컬 경로에 보존한다. 프로필을 바꾸어도 기존 Work Item의 수행자는 유지된다. UUID는 개발자 연결용 로컬 식별자이며 Team의 인증·계정 연결은 별도 절차다.
+
+`develop-enter FEATURE_UUID --agent AGENT --stdin`은 처음 요청의 `background`, `objective`, `requirements`, `constraints`를 `request_context`에 남긴다. 같은 형식은 Isolated의 `start --discovery`에서도 사용한다. 완료 계획의 `development_context`에는 `direction`, `decisions`, `changes`, `special_logic_changes`, `outcome`, `unresolved`와 필요 시 변경된 `background`, `objective`, `requirements`, `constraints`를 남긴다. 이 값들은 문자열이며, 모르는 값은 생략한다. 특이 로직 변경에는 추가·변경·제거와 그 이유를 남긴다. 완료 시 처음 요청을 보존하고 기존 Gate를 적용한다.
+
 Core 0.5.0은 `features.yaml` 최상위에 `schema_version: 1`, `analysis`, `features`, `path_redirects`를 저장한다. `analysis`는 status/unanalysed/inputs/evidence, Feature는 id/name/status/spec_path/dependencies와 `discovery`를 가진다. Discovery에는 plan/verdict/dependencies/analysis_hash/feature_hash/inputs/evidence를 기록한다. Feature 경로·상태·의존성 변경과 근거 파일 변경은 이전 분석을 무효화한다.
 
 `work-items.yaml`은 verification.revisions/steps에 프로파일 분류·상향과 공식 절차 수행을, gate_revisions/gate_results에 해당 작업의 정의·실행을 저장하며 다른 최상위 메타데이터도 보존한다. 새 구조로 변환할 때 기존 UUID와 완료 이력은 유지하고 분석·Gate 결과를 추정해 PASS로 만들지 않는다.
@@ -138,3 +146,34 @@ No Change No Write, Reuse First, Single Source of Truth, Minimal Edit, No Extra 
 ## 동시 저장과 작업 사본
 
 [병렬 개발](parallel-development.md)의 Runtime은 원본 밖에 두며 기존 Baseline schema_version 1을 유지한다. 관리 YAML은 레코드별 3방향 CAS, 관리 Markdown은 expected_hash, Source Map은 base/updated로 저장한다. 신규 Work 통합 메타데이터는 기존 레코드의 integration에 부가하고 Gate 결과의 input_modes/execution_context/retained_evidence는 선택 필드다. 과거 기록의 PASS·UUID를 임의 생성/변경하지 않는다. Snapshot은 파일의 실제 바이트·모드·디렉터리를 보존한다.
+
+## 생성 경로·소비 관계와 최소 보존
+
+Default No Artifact를 적용한다. 기존 정보로 충분한 별도 영향/정합성/완료/테스트 요약·Agent 중간 분석 문서는 생성하지 않는다. 공식 선택 Skill의 실제 필수 출력과 대체할 수 없는 개발 지식·증거·소비 데이터는 유지한다. 현재 spec/plan은 최신 유효 지식으로 수정하고 과거 목적·판단·특이 로직은 기존 Work 맥락에 보존한다. 필요한 역사적 중복은 삭제하지 않는다. 가독성 전용 Gate·일괄 재정리·요약 Agent·고정 글자 수를 추가하지 않는다.
+
+| 생성물/경로 | 생성 주체·조건 | 실제 소비·보존과 개선 |
+| --- | --- | --- |
+| specs/*/spec.md, plan.md, tasks.md 및 공식 선택 출력 | 공식 Spec Kit, 해당 단계 수행 | 공식 Skill/Core/Agent/Team의 기존 파싱. 의도·설계·태스크가 바뀐 관련 부분만 갱신, 원형 필수 출력 유지 |
+| project/architecture/decisions.md | 기존 초기화·실질 사실/판단 변경 | Core/Agent, decisions의 Team projection. 같은 정보의 중복 보고서 제외 |
+| features/source-map/verification/work-items.yaml | Core의 상태·정책·범위·맥락·결과 갱신 | Core/Agent/Monitor/Team 원본. UUID·과거 기록·증거 링크 보존, 변경 없으면 쓰지 않음 |
+| REQUEST/PROFILE/GATES/STEP/COMPLETE 등 운반 JSON | 기존 Skill이 CLI 경로 인자를 만들기 위해 작성 | 실제 read_plan 호출만 소비. 기본 --stdin/argv/내부 함수로 생성 자체 제거. 기존 파일 입력은 호환 |
+| integration-completion.json | 기존 Core 내부 완료 호출 전 작성 | complete_work만 소비. 객체 직접 전달로 생성 제거 |
+| docs/sdd/evidence/WORK/* 로그·스크린샷·objects | 실제 command/review·사본 증거 보존 필요 | 현재 Gate/재현/Monitor. 단순 PASS 글로 대체하지 않고 필수 바이트·참조 보존 |
+| Runtime workspaces/preview/resolutions/매니페스트/검증 이관 기록 | 사본 생성·현재 원본 재검토·해결 | FIFO/동시성/후보 무결성에 실제 소비. CLI 운반 파일로 오인해 제거하지 않음 |
+| transaction.json/backup/publication/프로세스 lease | 반영·복구·자기 자식 정리 | Core 실제 실패 복구. 성공 정리/실패 보존 기존 계약 유지 |
+| 설치 표식·developer-profile·로컬 잠금·앱 경로 설정 | 기존 설치/담당자·동시 저장 | 버전·실제 수행자·설치기. 승인/개발 지식 DB로 확대하지 않음 |
+| Monitor 이벤트/Office 역할 lease | 기존 허용 Hook 및 UI 역할 | 로컬 관측·Reader/CEO. 별도 Agent 상태 요약 파일 없음 |
+| Team Projection·Sync 연결/보류 패키지·Publication·중앙 DB | 기존 명시적 발행·협업 | Team/Sync 실제 소비·재전송·복원. 운반 JSON 제거와 별개로 유지 |
+| 임시 테스트 스크립트 | 기존 테스트로 검증 불가능할 실제 필요만 | 기본은 기존 검사/필요한 영구 회귀 테스트. 같은 검증을 위해 별도 throwaway 파일을 만들지 않음 |
+
+사내망에서 본 파일 각각의 성격을 이름만으로 단정하지 않는다. `spec-conformance.md`는 현 제품 코드·Skill에서 생성 경로를 확인하지 못한 이름이며, 필수 공식 산출물 또는 제거 가능 파일로 확정하지 않는다. 기존 파일 정리는 실제 참조·내용·소비 대체·무결성 확인 후 사용자 승인 범위에서만 수행한다. Core 변경의 기본 경로는 새 운반 파일을 만들지 않는 것이다.
+
+## 현재 Source Map 관계의 유지
+
+Source Map의 영구 관리 단위는 Feature UUID ↔ 프로젝트 상대 **파일 경로**다. 함수/클래스/라인/호출 관계를 새 영구 구조로 확장하지 않는다. 기존 유효 부가정보는 보존한다. 관리 대상은 현재 유효한 관계이며 Work별 변경 내역을 이 파일에 누적하지 않는다. 같은 Feature·파일의 동일 관계는 중복 제거하고 다른 Feature가 공유하는 파일 관계는 각각 유지한다. 파일 이동·삭제·대체는 관련 레코드에서만 갱신하며 더 이상 유효하지 않은 활성 관계는 제거한다. 폐기 Feature의 기존 보존 정보는 [생명주기 계약](feature-lifecycle.md)에 따라 유지하되 현재 영향 계산에서는 제외한다. 현재 관계와 과거 참조 보존은 서로 다른 목적이다.
+
+`source-map --stdin`의 레코드 델타는 기존 해시를 확인하고 해당 Feature의 부가정보와 남아 있는 경로의 유효 부가정보를 보존한다. 경로별 상충 정보는 임의 덮어쓰기 대신 오류로 처리한다. 무변경 입력은 바이트·수정 시각을 유지한다. 필수 구조/참조·동시 저장 검사는 기존 Core 계약을 유지하고 의미적 적합성은 Agent가 판단한다. 정기 전체 재분석이나 Source Map 전용 Gate는 추가하지 않는다.
+
+## 연속 거버넌스의 현재 기록
+
+Baseline schema_version 1과 기존 Work 상태를 유지한다. Work Item의 선택 governance에는 현재 준비의 signature/profile/Gate 해시, completion_requested 및 명시 완료 evidence가 있을 수 있다. 준비/절차 요청의 안전한 중복 처리와 중단 후 현재 단계 복원용이며 별도 실행 이력 DB나 사용자 작성 파일이 아니다. 실제 의미 사실은 기존 request/development_context·findings, 수행은 verification.steps, 판정/증거는 gate_revisions/results에 남는다. 상태·UUID·승인·종료 이력의 기존 권위는 바뀌지 않는다. Core의 한 요청 안의 바이트 확인/파싱 재사용은 이 파일에 저장하지 않는다.

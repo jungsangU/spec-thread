@@ -24,6 +24,7 @@ def document(name):return yaml.safe_load((work/'.specify/baseline'/name).read_te
 def record(label):checks.append(label)
 # Isolated Core contract fixture; .specify is a stub, not evidence of official Spec Kit integration.
 (work/'.specify').mkdir();cli('install-skills','codex');cli('scaffold');cli('validate')
+cli('developer-profile', cli('uuid')[0], 'Design verification developer')
 write('specs/example/spec.md','# Example\nPurpose: value is one.\n')
 write('specs/example/plan.md','# Plan\nUse app.py and existing unittest verification.\n')
 write('basis.md','Scope, requirement and independent unanalysed boundary reviewed in this isolated fixture.\n')
@@ -72,7 +73,7 @@ run=json.loads(cli('gate-run',wi,'project-tests',expect=2)[0]);assert run['statu
 assert document('work-items.yaml')['work_items'][0]['status']=='in_progress';record('changed input invalidates PASS; test failure preserves in_progress')
 write('app.py','value = 1\n');assert json.loads(cli('gate-run',wi,'project-tests')[0])['status']=='PASS'
 cli('stage-check',wi,'complete')
-completion=code('SpecThread-설계와-실행-가이드.md')[0];completion['actual_features']=[feature];completion['evidence']=[{'ref':'test-results.txt'}]
+completion=code('SpecThread-설계와-실행-가이드.md')[0]['completion'];completion['actual_features']=[feature];completion['evidence']=[{'ref':'test-results.txt'}]
 cli('complete',wi,plan('complete.json',completion));assert document('work-items.yaml')['work_items'][0]['status']=='completed'
 cli('transition',wi,'in_progress',expect=1);record('documented completion plan records completed; reopening blocked')
 # Independently calculate persisted hashes using the formulas in the design, without importing Core internals.

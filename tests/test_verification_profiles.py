@@ -211,6 +211,10 @@ class VerificationProfilesTest(unittest.TestCase):
         plan = {'status': 'reused', 'conclusion': 'Identical purpose, inputs and report', 'paths': paths,
                 'evidence': ['analysis-report.md'], 'source': {'work_item': first, 'step': 'analyze', 'index': 0}}
         reused = self.plan('official-reuse.json', plan)
+        self.assertEqual(self.cli('procedure', second, 'analyze', reused)[0], 1)
+        plan['source']['work_item']=second
+        self.assertEqual(self.cli('procedure', second, 'analyze', done)[0], 0)
+        reused=self.plan('same-work-reuse.json',plan)
         self.assertEqual(self.cli('procedure', second, 'analyze', reused)[0], 0)
         self.assertEqual(self.cli('procedure', second, 'converge', reused)[0], 1)
         self.write('analysis-report.md', 'Changed report is not the old result')

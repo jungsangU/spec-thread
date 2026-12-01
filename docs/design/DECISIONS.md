@@ -1,6 +1,6 @@
 # 설계 결정 기록
 
-현재 설계 2.0. 2026-11-21부터의 결정과 후속 변경 근거를 보존한다. 현재 상세 계약은 [주제별 원본](README.md), 구현·검증의 진행 상태는 [미결정 백로그](OPEN-ISSUES.md)에 연결한다.
+현재 설계 3.0. 2026-11-21부터의 결정과 후속 변경 근거를 보존한다. 현재 상세 계약은 [주제별 원본](README.md), 구현·검증의 진행 상태는 [미결정 백로그](OPEN-ISSUES.md)에 연결한다.
 
 | ID | 결정 | 결정 이유 |
 | --- | --- | --- |
@@ -123,3 +123,93 @@
 | ST-62 | Decision 36 | 증거 보존 후 성공 정리·실패/보류 보존·명시 삭제 |
 | ST-63 | Decision 37 | 신규 모드 선택·비대화형 Direct·기존 설정 보존·업데이트 차단 |
 | ST-64 | Decision 38 | 기존 승인 체계 재사용·일반 승인 반복 금지·의미/위험 변화 구체 승인 |
+
+## SpecThread Team 작업 브랜치 결정
+
+통합 작업 지시서 5·8·10·12절에 따라 Team과 Sync를 독립적으로 설치하고, 프로젝트당 Publisher 한 명이 명시적으로 발행한다. 로컬 Core의 완료 및 통합 정책은 유지한다. 상세 계약은 [Team 및 Sync](team.md)를 따른다.
+
+11.2절 자료에 대한 사용자 후속 결정으로, 이번 발행 범위에는 필수 구조화 정보만 포함한다. 상세 아키텍처·API 계약·데이터 모델·상세 Evidence 원본은 제외한다. [발행 입력과 보안](team.md#발행-입력과-보안)
+
+## 2026-11-30 설계2.1 · 개발 실행·입력·산출물 경량화
+
+사용자 통합 지시서 결정85~100과 Minor 선택이 근거다. 최신 Team 브랜치의 수행자/개발 맥락/발행 계약을 유지한다. 기존 L1~L4·최소 수정·PASS 정책을 반복 선언하는 데 그치지 않고 실제 실행기와 기본 Skill 경로를 변경한다.
+
+| ID | 확정 결정·선택 이유 | 원본 |
+| --- | --- | --- |
+| ST-85 | 초기 공통 정보만 필요 시 로딩·최초 명령 fallback, 별도 요약/캐시 없음 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-86 | 동일 세션의 유효 사실을 후속 Work에 재사용·관련 변화만 재조회, 다른 Work PASS 제외 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-87 | 명시 Feature/Work/문서 절 선택 조회·전체 Baseline/이력 기본 반환 제외 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-88 | Default No Artifact·생성/소비/보존 관계 조사 후 운반·중복 파일 제거 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-89 | 공식 출력은 실질 변경과 선택 Skill의 실제 필수 계약에 따라 최소 갱신 | [spec-kit-integration.md](spec-kit-integration.md) |
+| ST-90 | 기존 Baseline 유지·결정론적 ID/상태/실행/시각 자동 기록·의미 맥락 보존 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-91 | 검증 수행과 별도 보고서 분리·실제 재현 Evidence/유효성 유지 | [06-verification.md](06-verification.md) |
+| ST-92 | 데이터 제거/내부 함수/argv/stdin/호환 파일 순서·공통 검증·입력 제한·운반 JSON 미생성 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-93 | 정보별 기존 원본과 과거 Work 맥락 구분·반복 데이터 왕복 제거 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-94 | 현재 spec/plan 가독성·관련 부분만 수정·과거 내역 누적/가독성 Gate 없음 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-95 | 이력은 재발/특이 로직/재개/불확실성 등 필요할 때 관련 레코드만 조회 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-96 | 기존 Lightweight 통합 진입/준비/완료 경로·신규 Fast/Micro 없음 | [04-artifact-lifecycle.md](04-artifact-lifecycle.md) |
+| ST-97 | 기존 함수로 Core 상위 명령 통합·짧은 원자 준비·최소 응답·승인 유지 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-98 | 품질·Monitor·Team·병렬·버전 호환 보존·기존 파일 자동 일괄 삭제 금지 | [team.md](team.md) |
+| ST-99 | 위험도와 독립된 최소 충분 L1~L4를 Gate에 기록·불필요 서버/인프라 제외 | [06-verification.md](06-verification.md) |
+| ST-100 | 같은 Work의 의존/환경/데이터/증거 유효성으로 선택 재실행·환경 재사용과 PASS 구분 | [06-verification.md](06-verification.md) |
+
+## Windows·Claude 오류 수정 및 관측·발행 개선
+
+사용자의 2026-11-30 Windows·Claude 버그 재현 설명과 전체 개선 승인이 근거다. 미배포 설계2.1/Core0.7.0에 포함하며 독립된 버전 증가 없이 기존 계약을 아래 범위에서 보완한다.
+
+| ID | 결정·근거 | 원본 |
+| --- | --- | --- |
+| ST-101 | Windows는 python/python3 후보 검사, 명시 Python·ASCII .cmd 진입, 인자 배열과 -m 실행, 자손 UTF-8을 적용한다. 확장자 연결·execv의 Windows 인자 손실을 피한다 | [설치](installation.md) |
+| ST-102 | 진행 중 Work가 있어도 완료 기록만 발행한다. 불완전 매핑·검증은 제외하고 부분 발행 누락은 중앙 삭제로 해석하지 않는다. 진행 중 Feature는 기존 발행 내용을 덮어쓰지 않고 원본 반영 저널 차단·인증·해시·완료 이력 불변은 유지한다 | [Team](team.md) |
+| ST-103 | Reader·CEO는 사용자 명시 해제까지 프로젝트별 설정을 유지한다. 브라우저 heartbeat 만료를 폐기하되 기존 역할 권한·프로젝트 경계·Core의 구체적 위임 계약은 유지한다 | [Monitor](monitor.md) |
+| ST-104 | 작업 요건/목적·실제 실행/벽시계 시간·제공된 토큰을 출처와 범위에 맞게 표시한다. 미수집을 추정하지 않고 명시 Work 연결만 사용한다. Team 캐릭터는 확대·고정하며 버튼/탐색을 일관화한다 | [Monitor](monitor.md) · [Team](team.md) |
+| ST-105 | 사용자 첨부 화면의 요청에 따라, 단일 진행 Work·단일 현재 세션에서 작업 카드 제목을 푯말·세션 제목에 표시한다. 표시 보완으로 출처를 밝히고 실제 Work/Gate 연결은 생성하지 않는다. 긴 제목은 말줄임·전체 툴팁을 적용한다 | [Monitor](monitor.md) |
+| ST-106 | 설치 기본 검사는 현재 등록된 필수 command 정책과 저장된 유효 검사를 재사용한다. 중복 실행을 줄이고 명시적 pass는 1회 미검증으로 기록하며 다음 기본 검사와 기존 품질 차단을 유지한다 | [설치](installation.md) |
+
+## 토큰 최적화 확정 결정
+
+2026-12-01 사용자 통합 지시서의 C안 확정과 설계2.2 Minor 선택이 근거다. 지시서의101~110은 아래 별도 출처 번호이며 기존 Windows ST-101~ST-106을 대체/재사용하지 않는다. 기존85~100의 품질·산출물·개발 경량화 계약 위에서 필요한 차이만 확장한다.
+
+| ID | 지시서 | 확정 결정과 이유 | 원본 |
+| --- | --- | --- | --- |
+| ST-107 | 101 | Source Map 우선·현재 관계만 유지·무변경 무쓰기. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [01-artifact-model.md](01-artifact-model.md) |
+| ST-108 | 102 | 파일 단위 영구 매핑·세부 코드 관계는 동적 탐색. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-109 | 103 | 사용 가능한 네이티브 탐색 우선·새 필수 코드 인덱스 제외. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-110 | 104 | 공통 안전·라우팅 유지·필요 단계 Skill 참조만 로딩. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-111 | 105 | 결과 중심 출력·원본 증거/오류/경고·상세 조회 보존. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-112 | 106 | 네이티브 compaction 후 실제 유실 정보만 기존 원본에서 복원. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-113 | 107 | 정적 선택 권고·사용자가 모델/추론 선택·자동 전환 없음. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [conversation-flow.md](conversation-flow.md) |
+| ST-114 | 108 | 루틴 설명 최소화·중요 판단/승인/실패/완료 보존. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [conversation-flow.md](conversation-flow.md) |
+| ST-115 | 109 | 안정 지침/동적 입력 구분·제공자 기본 캐시만 활용. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-116 | 110 | 실제 수치·미제공 구별·정확한 범위 귀속·로컬 전용 관측. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [monitor.md](monitor.md) |
+
+## Core 중심 거버넌스 확정 결정
+
+사용자의 Core 중심 거버넌스 Delta 지시서111~122와 설계3.0 Major 선택이 근거다. 기존85~110의 실제 구현을 재사용하고 제어권/실행·설치 경계만 확장한다. 지시서 번호와 저장소 ST-ID는 별개이며 기존 ST-111~ST-116을 덮어쓰지 않는다.
+
+| ID | 지시서 | 결정·근거 | 원본 |
+| --- | --- | --- | --- |
+| ST-117 | 111 | 독립 조회/명령 배치·Core 내부 연속 실행 우선 | [conversation-flow.md](conversation-flow.md) |
+| ST-118 | 112 | Core의 Gate 순서·유효성/재실행 결정·무진전 실패 방지 | [06-verification.md](06-verification.md) |
+| ST-119 | 113 | 서브에이전트 기본 미사용·필요한 복잡 의미 분석만 제한적 활용 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-120 | 114 | 대용량 구간 중심 읽기·필요 전체/복구 예외 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-121 | 115 | 사용자 주도 세션 선택·같은 Work/Workspace 재개·선택 복원 | [04-artifact-lifecycle.md](04-artifact-lifecycle.md) |
+| ST-122 | 116 | 상위 Core 연속 실행·입력/현재 사실 왕복 제거·요청 내 파싱 재사용 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-123 | 117 | 명시 cwd 우선·필요 경로/복구 예외·새 Wrapper 없음 | [conversation-flow.md](conversation-flow.md) |
+| ST-124 | 118 | 진전 기반 반복 방지·신뢰할 로컬 관측만 표시 | [monitor.md](monitor.md) |
+| ST-125 | 119 | 필수 공통만 상시 로딩·의미/예외 상세만 조건부 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-126 | 120 | Core 공개 Black Box 계약·실제 결함의 필요 내부 진단 예외 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-127 | 121 | 기존 독립 설치 유지·공통 설치/관리/실행 진입점·프로젝트 내부 강제 설치 기각 | [installation.md](installation.md) |
+| ST-128 | 122 | 결정론적 거버넌스 실행 제어권은 Core·의미/실제 승인은 Agent/사용자 | [architecture.md](architecture.md) |
+
+122는 단순 CLI 배치보다 강한 상위 원칙이다. 사용자 제시 구조를 AI가 기존97/116/119/120과 대조해 실행 제어권 원칙으로 정리했고 사용자가 확정했다. 117/공통 예외는 과도한 제한이 오류/우회를 늘린다는 사용자 보완이다. 121은 AI의 기존 독립 구조+공통 진입점 추천, 사용자 프로젝트 내부 설치 대안 검토 후 최초 추천으로 확정한 경과를 보존한다. 나머지 항목의 AI 초기 추천 발언은 제공 자료에서 확인되지 않아 추정하지 않는다.
+
+ST-127 후속: 사용자가 install/update에도 --all로 네 제품을 모두 처리하도록 요청했다. 기존 개별 설치·위치·검사·승인을 재사용하는 순차 선택 옵션으로 확정했다. 전체 성공만 최종 완료이며 서버 시작·연결/발행·자동 원복은 포함하지 않는다. 상세 입력과 실패 계약은 installation.md를 따른다.
+
+ST-122·ST-125·ST-126 보완: 실제 세션에서 공개 입력 추측/복구 왕복을 확인한 뒤 사용자가 기존 SDD 설계 범위 안의 수정을 요청했다. 기존 describe의 명령별 입력 예시·오류 안내, develop-run의 실제 분석 재확인 입력과 변경 참조 반환, 완료 전 task 증거 정리를 보완한다. 분석/위험/승인을 추정하지 않고 기존 record_analysis·Gate·공식 절차를 재사용한다. 새 검증 엔진·자동 READY·체크박스 Gate·Git 초기화는 추가하지 않는다.
+
+같은 결정의 후속 보완: 사용자는 나이 추가 실행에서 남은 왕복/토큰을 확인하고 개별 조각 대신 한 번의 종합 보완을 요청했다. 현재 필요한 분석·분류·절차를 묶어 반환하고 같은 develop-run에 실제 결과를 모아 제출한다. 완료 evidence의 기존 객체 계약을 명시·조기 검사하고 기본 Gate 근거 재사용, 읽기 전용 Git 가용성 및 조회 배치를 보완한다. 고정 모델 호출 수·추정 동의·대기 입력 DB·공식 절차 생략은 도입하지 않는다.
+
+ST-126 후속: 사용자는 완료 원문 조회와 초기 계약 전달의 추가 최적화를 안전 검증 후 적용하도록 요청했다. 현재 단계 계약은 원본 describe를 그대로 선택하고 전체·추가 입력 조회 경로를 유지한다. 완료 근거는 기존 기록을 제시하며 stderr를 보존하고 생략 stdout은 원문 확인을 요구한다. 현재 입력을 재검사한 새 PASS로 표현하지 않고 실패/누락 근거를 축약 성공으로 숨기지 않는 조건으로 반영한다.
+
+ST-126 후속 실행 보완: 국가 정보 개발 기록에서 근거 설명문 제출 재시도와 구현 후 부분 검사/필수 Gate 중복을 확인했다. 사용자는 기존 규칙을 지키는 조건으로 보완을 승인했다. 실제 파일 참조와 의미 설명을 구별해 안내하고 정상 검증을 기존 Gate로 모으되 TDD·재현·진단·별도 필요 검사는 유지한다. 필수 검증·승인·Evidence 유효성·격리 정책 변경은 없다.

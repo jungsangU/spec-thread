@@ -1,4 +1,4 @@
-"""Local, read-only HTTP entry point. The Core never starts or calls this process."""
+"""Local, read-only HTTP entry point. Governance never starts it; explicit user product management may."""
 import argparse
 import hmac
 import json
@@ -104,12 +104,27 @@ def connect_sessions(baseline, sessions):
     """Annotate explicit observations; never infer ownership from concurrent files."""
     works = {item["id"]: item for item in baseline.get("items", [])}
     features = {feature["id"]: feature for feature in baseline.get("features", [])}
+    active_works=[item for item in works.values() if item.get('status')=='in_progress']
+    current_sessions=[session for session in sessions if session.get('state')!='ended']
+    project_topic=None
+    if len(active_works)==1 and len(current_sessions)==1:
+        candidate=active_works[0]
+        project_topic=(candidate.get('request_context',{}).get('objective') or
+                       candidate.get('development_context',{}).get('changes') or
+                       ' · '.join(features[id]['name'] for id in candidate.get('declared_features',[]) if id in features)) or None
     for session in sessions:
         link = session.get("gate_work") or {}
         work = works.get(link.get("work"))
         scope = (work.get("actual_features") or work.get("declared_features") or []) if work else []
         session["context"] = {
             "work": link.get("work"), "directory": session.get("directory"),
+            "project_topic": project_topic if not link.get('work') and session in current_sessions else None,
+            "request":work.get("request_context",{}) if work else {},
+            "outcome":work.get("development_context",{}) if work else {},
+            "status":work.get("status") if work else None,
+            "elapsed_seconds":work.get("elapsed_seconds") if work else None,
+            "verification_seconds":work.get("verification_seconds") if work else None,
+            "developer":work.get("developer") if work else None,
             "features": [features[id]["name"] if id in features else id for id in scope],
             "feature_ids": scope,
             "spec_paths": [features[id]["spec_path"] for id in scope if id in features and "spec_path" in features[id]],
@@ -179,13 +194,25 @@ class MonitorServer(HTTPServer):
             agent = configured_agent(self.root)
             activity = collect(self.root, self.sources, read_project_events(self.root),
                                idle_seconds=self.idle_seconds, project_configured=agent is not None)
+            # Native project Hooks need not include provider usage. Fill missing
+            # counters from this exact session's verified local rollout only.
+            from .telemetry import codex_usage
+            for session in activity['sessions']:
+                if session['agent']!='codex' or session.get('usage') is not None:continue
+                roots=[self.root]
+                if session.get('workspace'):
+                    try:roots.append(self.workspace_root(session['workspace']))
+                    except (OSError,ValueError,KeyError):pass
+                usage=codex_usage(session['session'],roots)
+                if usage is not None:session['usage']=usage
             connect_sessions(data["baseline"], activity["sessions"])
             activity["project_agent"] = agent
             activity["session_gates"] = session_gates(data["baseline"].get("items", []), activity["sessions"])
             self.cached = {**data, "workspaces": self.workspace_list(), "activity": activity,
                            "metrics": dashboard(data["baseline"], test_report(self.root))}
             self.cached_at = time.monotonic()
-        return self.cached
+        from sdd_core.office import active_role
+        return {**self.cached,"office_roles":{role:active_role(self.root,role) for role in ("reader","ceo")}}
 
 
 class Handler(BaseHTTPRequestHandler):

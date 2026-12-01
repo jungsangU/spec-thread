@@ -13,7 +13,7 @@ from threading import Event, Thread
 import webbrowser
 
 from sdd_core.version_sync import PROJECT
-from .events import IDENTIFIER, hook_event, observed_gate_work, observed_activity, observed_directory
+from .events import token_usage, IDENTIFIER, hook_event, observed_gate_work, observed_activity, observed_directory
 from .project_events import configured_agent, record
 from .reader import reader_response
 
@@ -65,12 +65,24 @@ def record_event(root=None, agent=None):
         if not kind or not isinstance(session, str) or not IDENTIFIER.fullmatch(session):
             return
         event = {"session_id": session, "cwd": str(project), "hook_event_name": raw["hook_event_name"]}
+        if agent=='claude':
+            from .telemetry import claude_usage
+            observed=claude_usage(raw,(project,workroot))
+            if observed:event.update(observed)
+        if token_usage(raw,agent) is not None and not event.get("usage"):
+            usage=raw.get("usage") or (raw.get("message") if isinstance(raw.get("message"),dict) else {}).get("usage",{})
+            event["usage"]={k:v for k,v in usage.items() if k in ("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens","cached_input_tokens","cache_write_input_tokens","total_tokens","reasoning_output_tokens","reasoning_tokens") and type(v) is int and 0<=v<=10**12}
+            event['usage_cumulative']=raw.get('usage_cumulative') is True
+            event['usage_partial']=raw.get('usage_partial') is True
         if workspace_ref:
             event['workspace']=workspace_ref['work_item']
         if raw["hook_event_name"] == "Notification":
             event["notification_type"] = raw.get("notification_type")
-        if raw["hook_event_name"] == "PreToolUse":
+        if raw["hook_event_name"] in ("PreToolUse","PostToolUse"):
             event["tool_name"] = raw.get("tool_name")
+        source_id=raw.get('hook_event_id') or raw.get('uuid')
+        if isinstance(source_id,str) and IDENTIFIER.fullmatch(source_id):event['event_id']=source_id
+        if raw['hook_event_name']=='PostToolUse' and observed_gate_work(raw):event['core_call']=True
         activity = observed_activity(workroot, raw)
         directory = observed_directory(workroot, raw)
         if activity:

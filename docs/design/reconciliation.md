@@ -1,6 +1,6 @@
 # 외부 변경의 수동 정합화
 
-설계 2.0. 사용자가 명시적으로 요청하는 `sdd-sync`의 입력·승인·적용·검증과 실패 처리의 원본이다. 비교 기준, 실제 외부 변경, 승인된 의도와 적용 범위를 입력으로 받아 승인된 산출물·Baseline 갱신 및 재검증 결과를 반환한다. 일반 개발은 [Work Item 흐름](04-artifact-lifecycle.md)을 따른다.
+설계 3.0. 사용자가 명시적으로 요청하는 `sdd-sync`의 입력·승인·적용·검증과 실패 처리의 원본이다. 비교 기준, 실제 외부 변경, 승인된 의도와 적용 범위를 입력으로 받아 승인된 산출물·Baseline 갱신 및 재검증 결과를 반환한다. 일반 개발은 [Work Item 흐름](04-artifact-lifecycle.md)을 따른다.
 
 ## 실행 순서
 
@@ -41,7 +41,7 @@ Skill이 조사·의미 판단과 사용자 승인을 맡고 Core `reconcile`이
 
 예시의 UUID·경로·전체 명세와 verification.gates를 실제 값으로 채운다. gates는 [기존 Gate 계획](06-verification.md)의 필수 정의로 모든 대상 Feature를 커버해야 하며 빈 배열은 거부한다. 의도 개정은 사용자에게 정확한 변경을 승인받아야 한다. Git 비교는 revision을 commit으로 해석해 승인에 묶는다. Git 기준 대신 사용자에게 받은 보존 자료를 쓰면 base는 `{"kind":"files","refs":["comparison-before.md"]}`다. 이는 과거 Git revision을 추정하는 기능이 아니다.
 
-1. `sdd-core reconcile PLAN.json`은 읽기 전용으로 base/features/reason/findings/basis/writes/verification/inputs/approval_hash를 반환한다. 입력은 사용자가 지정한 코드·계약·검사 파일, 대상 공식 문서 트리, constitution·활성 선택자, 기존 Baseline과 설치 표식·Skill이다. 계획의 paths에 빠진 앱 파일의 의미 영향은 Skill이 추가 조사해야 한다.
+1. `sdd-core reconcile --stdin`은 읽기 전용으로 base/features/reason/findings/basis/writes/verification/inputs/approval_hash를 반환한다. 입력은 사용자가 지정한 코드·계약·검사 파일, 대상 공식 문서 트리, constitution·활성 선택자, 기존 Baseline과 설치 표식·Skill이다. 계획의 paths에 빠진 앱 파일의 의미 영향은 Skill이 추가 조사해야 한다.
 2. 사용자 승인 뒤 같은 계획에 `--confirm APPROVAL_HASH`를 전달한다. Core가 비교 기준과 입력·전체 변경 내용을 재계산해 다르면 쓰기 전에 차단한다. 미리보기만으로 Work Item을 만들지 않는다.
 3. 일치하면 새 UUIDv7 Work Item을 kind=reconciliation/status=in_progress로 생성하고 reconciliation에 승인 해시·base·inputs·reason·findings·변경 내용 해시를 보존한다. 기존 위반·미종료 이력은 덮어쓰지 않는다.
 4. changes의 전체 내용을 승인 경로에 반영하고 Baseline을 검증한 뒤 승인 계획의 Gate 집합을 등록한다. 허용 쓰기는 `specs/` 아래 Markdown과 Baseline의 project.md/architecture.md/decisions.md/source-map.yaml이다. 앱·테스트·Work Item 이력·Feature 목록은 직접 쓰지 않는다. 등록·폐기는 기존 명령을 사용한다.

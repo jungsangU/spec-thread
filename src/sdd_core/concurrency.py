@@ -10,6 +10,15 @@ import time
 _local = local()
 _threads = {}
 _guard = RLock()
+LOCAL_STATE = '.spec-thread-local'
+
+
+def local_state_path(root):
+    specify = Path(root).resolve() / '.specify'
+    directory = specify / LOCAL_STATE
+    if specify.is_symlink() or directory.is_symlink():
+        raise ValueError('프로젝트 로컬 관리 경로는 심볼릭 링크를 허용하지 않습니다')
+    return directory
 
 
 def runtime_path(root):
@@ -28,12 +37,13 @@ def runtime_path(root):
 
 @contextmanager
 def project_lock(root, name='metadata', *, timeout=30):
-    root=Path(root).resolve()
-    folder = (root.parent/'.spec-thread-locks'/hashlib.sha256(os.path.normcase(str(root)).encode()).hexdigest()
-              if name=='metadata' else runtime_path(root))
-    if folder.is_symlink() or folder.parent.is_symlink():
-        raise ValueError('Runtime Lock 경로는 심볼릭 링크를 허용하지 않습니다')
+    folder = local_state_path(root)
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        with (folder / '.gitignore').open('x', encoding='utf-8') as ignore:
+            ignore.write('*\n')
+    except FileExistsError:
+        pass
     path = folder / (name + '.lock')
     key = str(path)
     with _guard:

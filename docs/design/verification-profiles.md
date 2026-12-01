@@ -1,6 +1,6 @@
 # 위험도 기반 개발·검증 프로파일
 
-설계 2.0 · Core 0.6.0. 개발 요청의 계약 위험과 영향 범위에 비례해 절차를 선택한다. 이 문서는 프로파일·재사용 정의·일반 진행과 예외 승인의 원본이다. 실제 Gate 실행·Fingerprint·완료 판정은 [검증 계약](06-verification.md), 상태는 [Work Item 생명주기](04-artifact-lifecycle.md)를 따른다. 별도 검증 엔진·오케스트레이터·상태 DB를 만들지 않는다.
+설계 3.0 · Core 0.9.0. 개발 요청의 계약 위험과 영향 범위에 비례해 절차를 선택한다. 이 문서는 프로파일·재사용 정의·일반 진행과 예외 승인의 원본이다. 실제 Gate 실행·Fingerprint·완료 판정은 [검증 계약](06-verification.md), 상태는 [Work Item 생명주기](04-artifact-lifecycle.md)를 따른다. 별도 검증 엔진·오케스트레이터·상태 DB를 만들지 않는다.
 
 ## 책임과 입력
 
@@ -16,7 +16,7 @@ Skill은 사용자 요청, 현재 명세·계획·태스크, 실제 코드·계�
 | Standard | 일반 기능 추가·확장, 계약·관련 Feature 영향, 비파괴적 구조 변경 | 신규 Feature·API·관련 의존 변경. 범위 이름만으로 판단하지 않고 실제 계약과 영향 근거를 남긴다. |
 | Strict | 중요 계약·보안·데이터·시스템 안정성 영향 | 외부 API 파괴, DB 마이그레이션, 인증·인가, 보안, 트랜잭션·동시성, 중요 아키텍처, 광범위 의존성 변경. 최초 분류·상향·새 고위험 사실은 구체적 확인을 받는다. |
 
-`profile ID PLAN.json`의 risks는 다음 boolean 항목을 모두 가진다.
+`profile ID --stdin`의 risks는 다음 boolean 항목을 모두 가진다.
 
 - Strict 최소: breaking_api, migration, auth, security, transactions, architecture, broad_dependencies.
 - Standard 최소: new_feature, contract_changed, cross_feature, schema_change.
@@ -153,13 +153,13 @@ flowchart TD
 
 ## Core 명령과 저장 계약
 
-- `verification-policy POLICY.json [--apply|--confirm HASH]`: 재사용 정의 등록·변경. 기본은 읽기 전용 Preview.
-- `profile ID PROFILE.json [--apply|--confirm HASH]`: 범위/위험/필수 절차와 직전 Work Item 상태에 바인딩한 분류. verification.revisions에 hash/preview_hash/approval_mode와 분류를 누적한다.
-- `procedure ID STEP STEP.json`: 실제 공식 절차 수행/재사용 사실을 verification.steps.STEP[]에 누적한다. 새 상태 DB나 테스트 엔진이 아니다.
-- `gates ID PLAN.json --compose [--apply|--confirm HASH]`: 정책과 추가 정의를 기존 gate_revisions로 스냅샷. policy_sources에 출처를 기록한다.
-- `gate-run ID GATE [--force|--review REVIEW.json]`: 기존 엔진으로 실행/검토·유효 결과 재사용. command Gate의 외부 PASS 제출은 계속 거부한다.
+- `verification-policy --stdin [--apply|--confirm HASH]`: 재사용 정의 등록·변경. 기본은 읽기 전용 Preview.
+- `profile ID --stdin [--apply|--confirm HASH]`: 범위/위험/필수 절차와 직전 Work Item 상태에 바인딩한 분류. verification.revisions에 hash/preview_hash/approval_mode와 분류를 누적한다.
+- `procedure ID STEP --stdin`: 실제 공식 절차 수행/재사용 사실을 verification.steps.STEP[]에 누적한다. 새 상태 DB나 테스트 엔진이 아니다.
+- `gates ID --stdin --compose [--apply|--confirm HASH]`: 정책과 추가 정의를 기존 gate_revisions로 스냅샷. policy_sources에 출처를 기록한다.
+- `gate-run ID GATE [--force|--stdin]`: 기존 엔진으로 실행/검토·유효 결과 재사용. command Gate의 외부 PASS 제출은 계속 거부한다.
 - `gate-refresh ID [--apply|--confirm HASH]`: 경로 변환 없는 재검증은 요청 범위에서, rename/모호한 입력은 구체적 확인 경로에서 진행한다.
-- `scope-expand ID PLAN.json --confirm HASH`: 이제 기본은 Preview이며 범위 확대 적용에는 실제 동의가 필요하다.
+- `scope-expand ID --stdin --confirm HASH`: 이제 기본은 Preview이며 범위 확대 적용에는 실제 동의가 필요하다.
 
 PROFILE.json의 최소 예시는 다음과 같다. 예시를 분석 사실이나 동의의 대용으로 복사하지 않는다.
 
@@ -187,6 +187,10 @@ Monitor는 프로파일·분류 이유·확장 횟수·필수 절차, 정의 출
 
 ## 범위·테스트·문서 비용의 독립적 선택
 
-프로파일은 위험과 최소 의무를 정한다. 분석 깊이는 [대상·근거·종료 기준](05-impact-analysis.md), 테스트 수준·테스트 코드와 변경분 정합성은 [검증](06-verification.md), 산출물 쓰기는 [정보 변화 조건](01-artifact-model.md), Analyze/Converge 선택은 [공식 연동](spec-kit-integration.md)을 따른다. Strict가 전체 문서·L4 테스트·모든 보고서를 의미하지 않으며, 경량이라는 이유로 필요한 네트워크·회귀·공통 계약 검증을 생략하지 않는다. 새 분석 캐시·Baseline 파일·검증 엔진 없이 동일 Work Item의 기존 사실과 현재 결과를 구분해 재사용한다.
+프로파일은 위험과 최소 의무를 정한다. 분석 깊이는 [대상·근거·종료 기준](05-impact-analysis.md), 테스트 수준·테스트 코드와 변경분 정합성은 [검증](06-verification.md), 산출물 쓰기는 [정보 변화 조건](01-artifact-model.md), Analyze/Converge 선택은 [공식 연동](spec-kit-integration.md)을 따른다. Strict가 전체 문서·L4 테스트·모든 보고서를 의미하지 않으며, 경량이라는 이유로 필요한 네트워크·회귀·공통 계약 검증을 생략하지 않는다. 새 분석 캐시·Baseline 파일·검증 엔진 없이 동일 세션의 유효한 기존 사실과 동일 Work Item의 현재 실행 결과를 구분해 재사용한다.
 
 CEO 위임이 활성인 프로젝트에서는 정책·프로파일·Gate 정의·Gate 재검증의 현재 미리보기 해시를 `--ceo-confirm HASH`로 제출할 수 있다. Core는 동일한 해시와 필수 검사를 적용하며 위임이 꺼지거나 만료되면 거부한다. 위임된 프로파일 이력은 `office_ceo`로 기록한다. [Monitor 승인 범위](monitor.md)
+
+## 통합 준비와 의미 판단의 경계
+
+Core 0.7의 develop-prepare는 기존 profile_preview/apply_profile, 공통 Gate 합성/강제, 공식 절차 기록 및 진입 검사를 내부 함수로 재사용한다. Agent는 위험/영향과 실제 절차만 한 객체로 전달하고 기존 상태·scope·정책·같은 basis/reason을 재작성하지 않는다. 자동·예외 승인 기준은 위 표와 동일하며 Strict/중요 불확실성을 상위 명령이 자동 승인하지 않는다. [직접 입력/저장 계약](07-agent-runtime.md).

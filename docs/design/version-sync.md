@@ -1,6 +1,6 @@
 # Core 버전 동기화
 
-**확정 정책.** 설계 릴리즈 버전, 설치된 Core 배포 버전, 공식 Spec Kit 버전은 각각 독립적이다. 동기화 비교는 **로컬 Core 배포 버전**과 **대상 Project 및 선택한 에이전트의 설치 Skill에 기록된 Core 호환 버전**의 정확한 일치를 확인한다. 같은 Major·Minor만 일치하거나 범위 안에 있다는 이유로 허용하지 않는다. Core 0.6.0은 아래 CLI 및 로컬 기록 계약을 사용한다.
+**확정 정책.** 설계 릴리즈 버전, 설치된 Core 배포 버전, 공식 Spec Kit 버전은 각각 독립적이다. 동기화 비교는 **로컬 Core 배포 버전**과 **대상 Project 및 선택한 에이전트의 설치 Skill에 기록된 Core 호환 버전**의 정확한 일치를 확인한다. 같은 Major·Minor만 일치하거나 범위 안에 있다는 이유로 허용하지 않는다. Core 0.9.0은 아래 CLI 및 로컬 기록 계약을 사용한다.
 
 ## 입력과 사용자 책임
 
@@ -62,9 +62,9 @@ flowchart TD
 
 ```sh
 sdd-core --version
-sdd-core version-sync PLAN.json
+sdd-core version-sync --stdin
 # 사용자 승인 후 미리보기의 approval_hash를 적용
-sdd-core version-sync PLAN.json --confirm APPROVAL_HASH
+sdd-core version-sync --stdin --confirm APPROVAL_HASH
 ```
 
 미리보기는 쓰기와 검사 실행 없이 버전, 변경 경로, 보수적으로 산정한 영향 범위, 실행할 검사와 승인 해시를 반환한다. 적용 직전에 계획과 입력 해시를 다시 비교한다. 필수 Gate 실패, 검사 중 입력 변경, 적용 실패 시 완료 표식을 기록하지 않는다. 사용자 원복, 입력 수정 및 새 승인으로 처음부터 실행한다. 필수 Gate 통과 뒤 전역 품질 실패는 차단 상태를 기록하고 코드 `2`를 반환한다. 한정 품질 실패는 제한 UUID와 검사 결과를 반환한다. 독립 작업을 시작하기 전에 다시 `version-check`를 실행한다. 제한을 해제하려면 수정 후 현재 버전 기준으로 새 동기화 계획과 승인을 거쳐 다시 검사한다.
@@ -91,3 +91,19 @@ Core 0.5.0은 schema_version 1을 지원하고 미지원 구조를 차단한다.
 ## Core 0.5.1 → 0.6.0
 
 기존 누적 변환 체계에 isolated-work-items-and-cooperative-concurrency 단계를 추가한다. Baseline schema_version 1·UUID·종료 이력·앱 코드·Monitor 설정을 보존하고 네 번째 sdd-mode Skill을 배포한다. 선택된 development 설정을 보존하며 없으면 Direct로 해석한다. 활성 Workspace·미완료 반영 저널·Workspace 내부 업데이트를 사전 차단한다. 별도 버전 엔진·GitHub 자동 교체·실패 업데이트 재개를 도입하지 않는다. [반영 저널](parallel-development.md)의 복구는 버전 업데이트 자동 롤백과 다르다.
+
+## Core 0.6.0 → 0.7.0
+
+기존 누적 변환에 fileless-integrated-development 단계를 추가한다. 실제 기존 네 Skill 관리 해시를 식별해 교체하고 Project/Skill을 로컬 Core와 정확히 맞춘다. 일곱 Baseline·schema_version 1·UUID·완료 맥락·수행자·증거 참조·Team/Monitor 설정은 유지한다. 신규 Gate 메타데이터는 선택 필드이며 구버전 결과의 환경 증거를 추정하지 않는다. 기존 운반 JSON을 일괄 삭제하지 않는다. 활성 Isolated/반영 저널 차단과 실패 업데이트의 사용자 원복·처음부터 재시도는 유지한다. 별도 마이그레이션/재개 엔진은 없다.
+
+설치 명령의 앱 검사 기본 선택·명시적 생략·미검증 표시 계약은 [설치](installation.md#앱-검사-결과와-명시적-생략)를 따른다. 동일한 기존 품질 실행기를 재사용하며 앱 검사 생략으로 과거 품질 차단을 해제하지 않는다.
+
+## Core 0.7.0 → 0.8.0
+
+기존 누적 마이그레이션에 selective-skill-references 단계를 연결한다. 표식에 references의 경로/해시를 추가하고 새 상세 참조를 설치한다. 정확한 기존 관리 Skill 해시만 교체하며, 사용자 수정/출처 불명 파일·참조·심볼릭 링크 충돌은 중단한다. 애플리케이션 코드·테스트·기존 완료 Work·Baseline schema_version 1을 다시 쓰지 않는다. 로컬 배포본 기준·영향 미리보기·사용자 승인·필수 Gate·실패 시 사용자 Git 원복 후 처음부터 재시도 계약을 그대로 유지한다. 새 마이그레이션 엔진/자동 다운로드·롤백·부분 복구는 없다.
+
+## Core 0.8.0 → 0.9.0
+
+기존 누적 변환에 core-governance-control 단계를 연결하고 두 네이티브 Skill의 최소 공통/상위 인터페이스와 조건부 진단 참조를 설치한다. 정확한 기존 관리 Skill·참조 해시만 교체하며 사용자 수정본을 덮어쓰지 않는다. Baseline schema_version 1과 기존 애플리케이션/테스트·종료 Work·증거를 재작성하지 않는다. governance 필드는 새 실행에서 필요한 경우에만 생성한다. 현재 Core/Evidence Fingerprint 계약에 따라 무효화된 결과는 재검증하며 버전 변경을 이유로 과거 PASS를 새 PASS로 추정하지 않는다.
+
+제품별 독립 설치와 Core·Project·Skill 정확한 일치를 유지한다. 공통 관리 update는 기존 버전 승인·필수/품질 Gate·실패 시 사용자 원복 후 처음부터 재시도 경로를 호출한다. 별도 마이그레이션 엔진·자동 롤백·버전 실패 상태 재개는 추가하지 않는다. 개발 Work의 안전한 재개와 설치 버전 실패 재시도는 다른 계약이다.
