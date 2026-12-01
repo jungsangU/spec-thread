@@ -125,6 +125,8 @@ Core는 지금 실행 가능한 거버넌스를 내부에서 처리하고 의미
 
 입력이 불명확하면 `describe develop-enter` / `describe develop-run`에서 정확한 객체 형식을 확인한다. 분석 입력이 바뀌면 Core가 변경 참조를 알려주고 실제 재확인 결과를 기다린다. 위험·Discovery를 자동 통과시키지 않는다. 실제 완료한 task 표식과 절차 증거는 최종 완료 요청 전에 정리한다.
 
+Core가 현재 필요한 재확인 항목을 함께 알려주면 실제 분석·분류·수행 결과·완료 판단을 한 번에 제출한다. 아직 받지 않은 승인이나 수행하지 않은 검토를 채워 넣지 않는다. 완료 증거는 기본으로 실제 Gate 보고서를 사용하며 명시 선택 때만 ref 객체 배열을 전달한다. 이미 확인한 Git 유무와 공개 계약은 재사용한다.
+
 하나의 배포본에서 `specthread install core/monitor/team/sync`, `update 제품`, `start/stop monitor/team`, `status`, `connect/publish --project APP`를 사용한다. 기존 독립 설치와 실제 사용자 운영·인증을 유지한다. 임의 Agent/프로세스를 종료하거나 새 관리 서버/DB를 만들지 않는다. [실제 사용 명령](installation.md)
 
 정상적인 배치·구간 읽기·최소 위임·명시 cwd를 우선하되 실제 복구가 막히면 필요한 예외를 허용한다. 모델 호출과 도구 관측은 다르며 확인되지 않은 절감률이나 평균 문맥·압축 횟수는 추정하지 않는다. [검증 범위](OPEN-ISSUES.md)

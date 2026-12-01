@@ -271,3 +271,65 @@ class GovernanceTest(unittest.TestCase):
         runs=sum(bool(row.get('execution')) for rows in item['gate_results'].values() for row in rows)
         self.assertEqual(runs,1)
         self.assertEqual(run(self.root,id,{})['status'],'completed')
+
+    def combined_change(self):
+        id=self.enter();plan=self.plan()
+        profile=plan['preparation']['profile']
+        profile['basis']=['app.py','specs/a/spec.md'];profile['risks']['contract_changed']=True
+        profile['conditions']={'spec_changed':True}
+        plan['procedures']['specify']={'status':'done','conclusion':'Actual revised local requirement reviewed','evidence':['specs/a/spec.md']}
+        first=run(self.root,id,{'preparation':plan['preparation']})
+        self.assertEqual(first['next_action'],'official_work',first)
+        (self.root/'app.py').write_text('value = 1\n# actual bounded implementation revision\n',encoding='utf-8')
+        (self.root/'specs/a/spec.md').write_text('# Revised scoped requirement\nActual intent assessed\n',encoding='utf-8')
+        (self.root/'specs/a/tasks.md').write_text('- [x] T001 actually completed scoped work\n',encoding='utf-8')
+        plan['analysis']=copy.deepcopy(self.f.analysis)
+        return id,plan
+
+    def test_one_recheck_response_lists_all_known_needs_and_one_submission_finishes(self):
+        id,plan=self.combined_change()
+        before=(self.root/'.specify/baseline/work-items.yaml').read_bytes()
+        result=run(self.root,id,{'procedures':plan['procedures'],'completion':plan['completion']})
+        self.assertEqual(result['next_action'],'semantic_analysis_recheck',result)
+        self.assertEqual(set(result['required_input']),{'analysis','preparation.profile','procedures','completion'})
+        self.assertIn('app.py',result['submission']['changed_profile_refs'])
+        self.assertIn('implement',result['submission']['missing_procedures'])
+        self.assertEqual(before,(self.root/'.specify/baseline/work-items.yaml').read_bytes())
+        code,out,error=self.invoke('develop-run',id,'--stdin',data=plan)
+        self.assertEqual(code,0,error);self.assertEqual(json.loads(out)['status'],'completed',out)
+        item=work_item(self.root,id)[1]
+        self.assertEqual(sum(bool(r.get('execution')) for rows in item['gate_results'].values() for r in rows),1)
+
+    def test_combined_inputs_do_not_infer_strict_consent_or_reuse_stale_approval(self):
+        id,plan=self.combined_change();profile=plan['preparation']['profile'];profile['risks']['auth']=True
+        profile['considerations']={key:{'required':False,'reason':'Actual independent existing contract reviewed'} for key in ('checklist','analyze','converge')}
+        with patch('sdd_core.governance.stage') as stage:
+            preview=run(self.root,id,plan)
+            self.assertEqual(preview['next_action'],'user_approval',preview);stage.assert_not_called()
+        (self.root/'app.py').write_text('value = 1\n# changed after concrete approval preview\n',encoding='utf-8')
+        rejected=run(self.root,id,plan,confirm=preview['approval']['approval_hash'])
+        self.assertEqual(rejected['status'],'blocked',rejected)
+        fresh=run(self.root,id,plan);self.assertEqual(fresh['next_action'],'user_approval',fresh)
+        accepted=run(self.root,id,plan,confirm=fresh['approval']['approval_hash'])
+        self.assertEqual(accepted['status'],'completed',accepted)
+
+    def test_explicit_completion_evidence_shape_fails_before_any_test_execution(self):
+        id=self.enter();plan=self.plan()
+        for value in (['app.py'],[],[{}],[{'ref':'../outside'}]):
+            plan['completion']['evidence']=value
+            with patch('sdd_core.governance.stage') as stage:
+                result=run(self.root,id,plan)
+                self.assertEqual(result['status'],'blocked',result);stage.assert_not_called()
+            self.assertNotEqual(work_item(self.root,id)[1]['status'],'completed')
+        plan['completion'].pop('evidence')
+        self.assertEqual(run(self.root,id,plan)['status'],'completed')
+
+    def test_session_git_fact_uses_one_readonly_probe_and_does_not_change_settings(self):
+        from sdd_core.development import git_context
+        from types import SimpleNamespace
+        with patch('subprocess.run',return_value=SimpleNamespace(returncode=128,stdout='')) as probe:
+            self.assertEqual(git_context(self.root),{'available':False})
+            self.assertEqual(probe.call_count,1)
+            self.assertEqual(probe.call_args.args[0],['git','rev-parse','--is-inside-work-tree'])
+        self.assertEqual(describe()['input']['completion']['evidence'][0].keys(),{'ref'})
+        self.assertEqual(describe()['topics'],['develop-enter','develop-run','analysis-record'])

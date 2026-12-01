@@ -68,7 +68,7 @@ Core 0.6.0은 네 Skill(sdd-init/develop/sync/mode)을 같은 공통 원문·대
 | policy | 실제 프로젝트 검증 방법·basis의 기존 verification.yaml 규격. Core가 초기/추가 정책을 적용하고 변경/빈 공유 정책은 기존 승인 경계로 반환 |
 | procedures | 실제 수행/reused 공식 단계 결과. Core가 선행 관계 순서로 검증하고 동등한 최신 기록은 중복 누적하지 않음 |
 | reviews | Gate ID별 실제 reviewer/status/conclusion 및 반환된 review_token. 현재 정의/입력/환경이 바뀌면 이전 토큰을 거부하고 새 의미 검토 요청 |
-| completion | 실제 비어 있지 않은 findings, 선택 actual_features/development_context/evidence. Core는 안전한 현행 기록과 완료 의도만 유지하고 모든 필수 증거를 검사 |
+| completion | 실제 비어 있지 않은 findings, 선택 actual_features/development_context/evidence. evidence 기본 생략 시 Core의 실제 Gate 보고서를 사용한다. 명시할 때는 비어 있지 않은 `[{"ref":"실제/증거/경로"}]`이며 문자열 배열은 거부한다. 절차의 evidence 문자열 배열과 구별하며 형식은 검사 실행 전에 확인하고 최종 현재성은 기존 완료 검증을 따른다 |
 | source_changes | 기존 Source Map 레코드 CAS 델타. 전체 파일을 반복 전송하지 않음 |
 | analysis | 기존 analysis-record 규격의 실제 재확인 결과. Core는 기존 분석 기록 함수를 재사용하며 대상·의존성 READY, 핵심 UNKNOWN/CONFLICT, partial/complete 조건을 동일하게 검증. 임의 해시 갱신·자동 READY·Scope 승인 대체 없음 |
 | scope | 실제 초기/추가 confirmed Feature UUID와 reason. 최초 Isolated Discovery는 기존 READY 연결, 확대는 기존 구체적 사용자 승인 후 새 범위 의미 재분류 |
@@ -76,6 +76,10 @@ Core 0.6.0은 네 Skill(sdd-init/develop/sync/mode)을 같은 공통 원문·대
 | resume / session | 의도적 suspended를 재개할 때 true. 호스트 환경에 ID가 없으면 실제 네이티브 session 식별자를 제공하며 추정하지 않음 |
 
 Core는 미승인 상태면 승인 미리보기와 해시만 반환하고 기록/진행을 확정하지 않는다. 명확한 일반 정책은 내부 자동 경로로 적용하고, 현재 CEO 위임은 원래 허용 명령의 범위에서 정확한 현재 미리보기로 검사한다. 기존 Work의 정책 추가도 Core가 합성한다. 기존 필수 정의 변경은 구체적 승인, 분류 근거 변경은 실제 의미 재판단으로 반환한다. scope 확대·폐기·Sync·버전 승인 경계는 유지한다. 새 승인 절차/전용 Gate는 없다.
+
+의미 판단 반환은 현재 확인 가능한 요구를 함께 제시한다. 분석 변경 경계에서 분류 근거 변경·현재 누락/오래된 절차·같은 호출의 재제출 필드를 submission에 함께 알려준다. Agent는 실제로 확인한 analysis/preparation/procedures/completion을 기존 develop-run 객체에 함께 제출할 수 있고 Core는 기존 순서대로 검증한다. 아직 판단하지 않은 사실을 채우거나 새 위험/승인/검토 토큰 경계를 미리 통과시키지 않는다. 대기 입력을 Work/DB에 저장하는 재개 엔진은 없으며 이미 유효하게 끝난 단계는 보존한다. 고정 호출 수를 약속하지 않는다.
+
+describe의 지원 주제는 develop-enter/develop-run/analysis-record이며 finish라는 별도 주제는 없다. 같은 계약을 반복 조회하지 않는다. session은 읽기 전용 Git 작업 트리 확인 결과 git.available을 제공하며 false이면 Git diff/status와 선택 .gitignore 읽기를 생략한다. Git 부재/조회 실패는 개발 Gate 통과를 뜻하지 않으며 Git 초기화·설정 변경은 하지 않는다. 관련 조회는 실제 판단/승인 의존성을 넘지 않는 범위에서 묶고 개별 결과를 모두 확인한다.
 
 | 결과 | Agent가 해야 할 실제 작업 |
 | --- | --- |

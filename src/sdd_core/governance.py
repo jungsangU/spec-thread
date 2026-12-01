@@ -32,7 +32,7 @@ def describe(command='develop-run'):
             'purpose':'Run all ready deterministic governance; return only for actual agent/user work.',
             'input':{'preparation':{'profile':{'reason':'semantic classification','basis':['actual local evidence'],
                         'findings':[{'assessment':'SAFE|UNKNOWN|CONFLICT','evidence':'actual reasoning'}],
-                        'risks':{name:'required boolean; never default an unassessed risk to false' for name in verification.RISKS},
+                        'risks':{name:'required boolean' for name in verification.RISKS},
                         'profile':'optional chosen profile; Core enforces risk floor and monotonicity','uncertain':'optional actual important uncertainty boolean',
                         'additional_steps':'optional actual extra required official steps',
                         'conditions':{key:'optional boolean' for key in ('spec_changed','clarify','discovery')},
@@ -49,7 +49,8 @@ def describe(command='develop-run'):
                                            'paths':'required for official reviews','source':'required for recorded review reuse'}},
                      'reviews':{'GATE_ID':{'status':'PASS|FAIL|UNKNOWN|NOT_RUN','reviewer':'actual reviewer','conclusion':'actual review','review_token':'current token returned by semantic_review'}},
                      'completion':{'findings':[{'assessment':'SAFE|UNKNOWN|CONFLICT','evidence':'actual impact conclusion','critical':'optional boolean; critical UNKNOWN and CONFLICT block'}],'actual_features':'optional subset',
-                                   'development_context':'optional material logic/outcome','evidence':'optional actual references'},
+                                   'development_context':'optional material logic/outcome',
+                                   'evidence':[{'ref':'optional explicit project-relative evidence reference; omit evidence to use actual Core Gate reports'}]},
                      'source_changes':'optional existing Source Map CAS deltas',
                      'analysis':'optional actual rechecked analysis-record plan; see describe analysis-record',
                      'scope':{'features':'actual initial/additional confirmed UUIDs','reason':'actual scope/contract impact'},
@@ -58,6 +59,9 @@ def describe(command='develop-run'):
                      'adapter':'optional actual same-session Workspace entry proof',
                      'integration':'optional existing reviewed preview hash/findings/resolutions',
                      'resume':'true only to resume intentionally suspended work','session':'actual native session ID when the host does not supply its environment ID'},
+            'topics':['develop-enter','develop-run','analysis-record'],
+            'submission':'Combine all currently verified analysis/preparation/procedures/completion in one object. No automatic facts or deferred-payload storage. Approvals and current review tokens remain separate boundaries.',
+            'risk_rule':'Every named risk requires an actual boolean judgment; never fill unassessed values with false.',
             'results':{'completed':'report actual completion','action_required':'perform next_action with required_input',
                        'blocked':'repair the supplied error; safety rules remain binding'},
             'errors':{'invalid_input':{'retry':'correct input; no blind retry'},
@@ -71,6 +75,43 @@ def respond(identifier, action, required=None, **extra):
     value={'status':'action_required','work_item':identifier,'next_action':action,
            'required_input':required or [],**extra}
     return value
+
+
+def semantic_request(root, identifier, action, payload, *, analysis=None, **extra):
+    """Collect currently knowable semantic needs; never guess or persist answers."""
+    _,item=work_item(root,identifier)
+    revisions=item.get('verification',{}).get('revisions',[])
+    steps=item.get('verification',{}).get('steps',{})
+    needs=[];changed=[]
+    if analysis is not None:needs.append('analysis')
+    if not revisions:
+        needs.append('preparation.profile')
+    else:
+        profile=verification.profile_record(item)
+        for ref,old in profile['basis'].items():
+            try:
+                if verify_evidence(root,[ref])[ref]!=old:changed.append(ref)
+            except (OSError,ValueError):changed.append(ref)
+        if changed or set(profile['scope'])!=set(item['declared_features']+item['actual_features']):needs.append('preparation.profile')
+    obligations=set(revisions[-1]['required_steps']) if revisions else set()
+    if item.get('gate_revisions'):
+        obligations.update(g['official_step'] for g in item['gate_revisions'][-1]['gates'] if g.get('required') and g.get('official_step'))
+    missing=[step for step in ORDER if step in obligations and
+             not steps.get(step)]
+    stale=[]
+    for step in obligations-set(missing):
+        evidence=steps[step][-1]['evidence']
+        try:
+            if verify_evidence(root,list(evidence))!=evidence:stale.append(step)
+        except (OSError,ValueError):stale.append(step)
+    submitted=[name for name in ('preparation','procedures','completion','source_changes') if name in payload]
+    if missing or stale or 'procedures' in submitted:needs.append('procedures')
+    if 'completion' in submitted:needs.append('completion')
+    return respond(identifier,action,needs,
+                   submission={'combine':True,'resubmit_fields':submitted,'missing_procedures':missing,'stale_procedures':sorted(stale),
+                               'changed_profile_refs':changed,
+                               'instruction':'After actual review send CURRENT facts together. No pending payload is stored; completed valid phases survive. Do not echo stale reviews/approvals or invent completed work.'},
+                   **({'analysis':analysis} if analysis is not None else {}),**extra)
 
 
 def signature(root, identifier, plan):
@@ -194,6 +235,7 @@ def stage(root, identifier, phase, reviews):
 def retain_completion(root, identifier, plan):
     mapping(plan,'completion')
     if set(plan)-{'findings','actual_features','development_context','evidence'}:raise ValueError('Unknown completion field')
+    if 'evidence' in plan:development.completion_evidence(root,plan['evidence'])
     from .work_items import check_findings
     check_findings(plan.get('findings'))
     if not plan.get('findings'):raise ValueError('Actual completion findings are required')
@@ -265,11 +307,11 @@ def _run(root, identifier, payload, confirm=None):
             try:recheck=recheck_context(root,item['declared_features']+item['actual_features'])
             except (OSError,ValueError,KeyError,TypeError,AttributeError):raise error
             if recheck:
-                return respond(identifier,'semantic_analysis_recheck',['actual rechecked analysis plan'],analysis=recheck,
-                               contract=describe('analysis-record'),constraints=['Do not auto-refresh hashes or invent READY; actual semantic reassessment is required.'])
+                return semantic_request(root,identifier,'semantic_analysis_recheck',payload,analysis=recheck,
+                                        contract=describe('analysis-record'),constraints=['Do not auto-refresh hashes or invent READY; actual semantic reassessment is required.'])
             raise
     if item.get('verification',{}).get('revisions') and set(item['verification']['revisions'][-1]['scope'])!=set(item['declared_features']+item['actual_features']) and 'preparation' not in payload:
-        return respond(identifier,'semantic_assessment',['preparation.profile for current authorized scope'])
+        return semantic_request(root,identifier,'semantic_assessment',payload)
     if 'policy' in payload:
         preview=verification.registry_preview(root,mapping(payload['policy'],'verification policy'))
         token=content_hash(preview)
@@ -283,7 +325,8 @@ def _run(root, identifier, payload, confirm=None):
         # policy replay must not consume a later semantic-preparation approval.
         if preview['approval_required']:confirm=None
     if verification.registry(root,configured=False)['status']!='configured':
-        return respond(identifier,'semantic_verification_policy',['actual existing verification methods and evidence'],contract=describe()['input']['policy'])
+        result=semantic_request(root,identifier,'semantic_verification_policy',payload,contract=describe()['input']['policy'])
+        result['required_input'].insert(0,'policy');return result
     if 'preparation' in payload:
         plan=mapping(payload['preparation'],'preparation')
         if set(plan)-{'profile','gates'}:raise ValueError('Core owns transitions; submit actual procedures at the top level')
@@ -308,9 +351,11 @@ def _run(root, identifier, payload, confirm=None):
         elif confirm is not None:raise ValueError('Preparation already applied; do not replay an approval token')
     _,item=work_item(root,identifier)
     if not item.get('verification',{}).get('revisions'):
-        return respond(identifier,'semantic_assessment',['preparation.profile'],contract=describe()['input']['preparation'])
+        return semantic_request(root,identifier,'semantic_assessment',payload,contract=describe()['input']['preparation'])
     policy_result=ensure_policy(root,identifier,confirm if 'preparation' not in payload else None)
-    if policy_result:return policy_result
+    if policy_result:
+        if policy_result.get('next_action')=='semantic_assessment':return semantic_request(root,identifier,'semantic_assessment',payload,reason=policy_result.get('reason'))
+        return policy_result
     if 'procedures' in payload:record_procedures(root,identifier,payload['procedures'])
     if 'source_changes' in payload:
         from .records import update_source_records

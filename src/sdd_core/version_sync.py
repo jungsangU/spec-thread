@@ -155,6 +155,9 @@ LEGACY_HASHES['sdd-develop'].add('458a72a866d9c53a7a068eaa9b2ddc75574119dbc458e1
 LEGACY_HASHES['sdd-sync'].add('cbcaa0ed9c768d86c7d3a1b8e8a0f4af8a7f83d0052eee37dfb4e701725a68f5')
 LEGACY_HASHES['sdd-mode'].add('a69bac684a2887118945a001d68b0732669a37e21fc987571a859c2f4d3d4f81')
 
+# Managed 0.9.0 entry before combined submission guidance.
+LEGACY_HASHES['sdd-develop'].add('18d7412a10b07dc89492c6fccdec634d517fe5e8710e496a530fb6f1d4d742aa')
+
 def bundle():
     resource = files("sdd_core").joinpath("skills")
     conversation = resource.joinpath("_conversation.md").read_bytes()

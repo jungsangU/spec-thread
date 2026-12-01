@@ -8,6 +8,24 @@ from .evidence import content_hash, planned_inputs
 from .records import read_document, staged_work
 
 
+def git_context(root):
+    """One bounded read-only fact, never Git initialization or configuration."""
+    import os,subprocess
+    try:
+        result=subprocess.run(['git','rev-parse','--is-inside-work-tree'],cwd=root,capture_output=True,
+                              text=True,encoding='utf-8',errors='replace',timeout=3,
+                              env={**os.environ,'GIT_OPTIONAL_LOCKS':'0'})
+        return {'available':result.returncode==0 and result.stdout.strip()=='true'}
+    except (OSError,subprocess.TimeoutExpired):return {'available':None}
+
+
+def completion_evidence(root, rows):
+    """Existing explicit completion reference contract; no new verification rule."""
+    if not isinstance(rows,list) or not rows or any(not isinstance(row,dict) or not isinstance(row.get('ref'),str) or not row['ref'].strip() for row in rows):
+        raise ValueError('completion.evidence는 비어 있지 않은 [{"ref":"프로젝트 상대 증거 경로"}] 배열입니다. 기본은 evidence를 생략해 Core의 실제 Gate 증거를 사용하세요.')
+    for row in rows:project_path(root,row['ref'].partition('#')[0])
+
+
 def session(root, agent=None):
     from .version_sync import require_project, __version__
     from .workspaces import config, reference
@@ -21,7 +39,7 @@ def session(root, agent=None):
     sources={name:{'text':project_path(root,name).read_text(encoding='utf-8')[:4000],
                    'truncated':project_path(root,name).stat().st_size>4000} for name in paths}
     policy=read_document(root,'verification.yaml')
-    return {'status':'PASS','core':__version__,'mode':config(root)['mode'],'workspace':reference(root),
+    return {'status':'PASS','core':__version__,'mode':config(root)['mode'],'workspace':reference(root),'git':git_context(root),
             'developer':developer_profile(root),'sources':sources,'fingerprints':planned_inputs(root,paths),
             'features':[{'id':row['id'],'name':row['name'],'status':row['status'],'spec_path':row['spec_path']} for row in index['features']],
             'verification':{'status':policy['status'],'path':'.specify/baseline/verification.yaml'},
@@ -216,8 +234,7 @@ def finish(root, identifier, plan):
     validate_work_item(root,proposed,{row['id'] for row in read_records(root,'features.yaml','features')},
                        {row['id'] for row in read_records(root,'work-items.yaml','work_items')})
     if 'evidence' in plan:
-        if not isinstance(plan['evidence'],list) or not plan['evidence']:raise ValueError('완료 evidence 배열이 필요합니다')
-        for row in plan['evidence']:project_path(root,mapping(row,'evidence')['ref'].partition('#')[0])
+        completion_evidence(root,plan['evidence'])
     procedures=plan.get('procedures',{})
     with staged_work(root) as state:
         for name,record in mapping(procedures,'procedures').items():record_step(root,identifier,name,record)
