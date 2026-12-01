@@ -94,8 +94,14 @@ Core 0.8.0은 선택한 에이전트의 네이티브 개발 Skill 하위 `refere
 
 내려받은 한 배포본의 `specthread`에서 제품을 선택한다. 기존 위치/배포·Core 프로젝트 연결·Monitor 관측 범위·Team 독립 서버·Sync 발행 정책을 유지하는 얇은 명령 계층이다. 프로젝트 내부 강제 설치는 채택하지 않았으며 Team 전용 운영에 Core/Skill 설치를 요구하지 않는다. 기존 별도 진입점도 호환한다. 자동 GitHub 조회/다운로드/업데이트는 없다.
 
+`specthread install --all` / `update --all`은 기존 설치기를 Core→Monitor→Team→독립 Sync 순서로 호출한다. 대상 앱·에이전트·Core 검사/승인과 업데이트 경로 확인은 기존 입력 흐름을 유지한다. update에는 기존 Core 설치가 필요하며, 아직 없는 나머지 모듈은 설치한다. --project는 앱, --data-dir은 Team 위치이며 미지정 Team 위치는 배포본/team-data다. Team을 포함하므로 기존 Node.js22.12+/npm 요구도 적용한다. --all과 --no-monitor는 함께 사용할 수 없다. 개별 제품명 없이 --all을 지정한다.
+
+모든 단계가 성공해야 전체 완료·분석 안내를 표시한다. 첫 실패에서 중단하고 원인/부분 완료를 알리며 이미 성공한 제품과 기존 데이터를 보존한다. 자동 원복/실패 재개 상태를 만들지 않고 실패 제품의 개별 명령으로 재시도한다. Team 실행 중 업데이트 차단·Core 필수 검사·사용자 수정 보호·UTF-8/인자 전달은 그대로 적용한다. 설치 후 서버 시작·인증/Team connect·publish는 별도 사용자 명령이며 --all이 실행하지 않는다.
+
 | 명령 | 기존 기능과 동작 |
 | --- | --- |
+| python3 /배포본/specthread install --all --project APP --agent codex | Core·Monitor·Team·Sync 전체 설치. Team 위치는 선택 --data-dir DATA |
+| python3 /배포본/specthread update --all --project APP | 네 모듈 전체 갱신. 기존 Core가 필요하고 다른 누락 모듈은 설치 |
 | python3 /배포본/specthread install core --project APP --agent codex | 기존 Core+Skill·공식 Spec Kit 설치기 |
 | python3 /배포본/specthread update core --project APP | 기존 승인·버전/품질 검사·누적 마이그레이션. 경로를 생략하면 기존 경로 확인/입력 정책 유지 |
 | python3 /배포본/specthread install monitor --project APP | 기존 선택 Monitor 설치기/Hook. 필요한 프로젝트 연결은 유지 |

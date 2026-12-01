@@ -88,9 +88,15 @@ python3 specthread install
 
 # 내려받은 새 배포본으로 업데이트
 python3 specthread update
+
+# Core·Monitor·Team·Sync를 모두 설치 / 업데이트
+python3 specthread install --all
+python3 specthread update --all
 ```
 
 Python 3.11 이상과 사용할 AI 앱을 준비하면 됩니다. Spec Kit·SpecThread Skill 준비와 버전·구조 검사는 내부에서 처리합니다. 전역 specify/sdd-core 설치, 가상환경 활성화, JSON 계획 작성은 필요하지 않습니다. 기존 앱의 업데이트 검사는 처음 한 번 등록하고 재사용합니다.
+
+`--all`은 Team도 포함하므로 Node.js22.12 이상과 npm이 추가로 필요합니다. 앱은 기존 선택 흐름 또는 --project로 지정하고 Team은 기본 team-data 또는 --data-dir을 사용합니다. 전체 완료 안내는 네 모듈 성공 뒤에 나오며 서버 시작·Team 연결은 별도입니다.
 
 [설치 가이드](docs/SpecThread-설치-매뉴얼.md)에서 두 명령의 화면 흐름과 중단 시 처리 방법을 확인하세요. 설치 후 앱 프로젝트의 새 AI 세션에서 Codex는 `$sdd-init`, Claude Code는 `/sdd-init`으로 분석을 시작합니다.
 

@@ -10,6 +10,17 @@ Monitor를 함께 설치하거나 기존 Monitor를 업데이트하면 그 작�
 
 ## 공통 관리 명령
 
+네 모듈을 모두 설치하거나 업데이트하려면 SpecThread 배포 폴더에서 다음 두 명령을 사용합니다. 앱 경로를 생략하면 기존 선택·확인 흐름으로 이어집니다. Windows는 `python -X utf8 specthread` 또는 `.\specthread.cmd`로 바꿔 실행합니다.
+
+```sh
+python3 specthread install --all
+python3 specthread update --all
+# 앱과 Team 위치를 명시하는 예
+python3 specthread install --all --project "/앱폴더" --agent codex --data-dir "/Team데이터"
+```
+
+Core→Monitor→Team→Sync 순서이며 Team 때문에 Node.js22.12 이상과 npm도 필요합니다. update에는 기존 Core 설치가 필요하고 아직 없는 다른 모듈은 설치합니다. Team 위치 기본값은 배포본의 team-data이며 기존에 다른 위치를 사용했다면 같은 --data-dir을 지정합니다. 전부 성공해야 최종 완료로 안내합니다. 실패한 모듈은 아래 개별 명령으로 재시도하며 서버 실행·Team 연결/발행은 자동으로 하지 않습니다.
+
 내려받은 배포본 경로를 지정하면 작업 폴더를 옮기지 않아도 됩니다. Windows는 `python -X utf8` 또는 배포본의 specthread.cmd를 사용합니다.
 
 ```sh

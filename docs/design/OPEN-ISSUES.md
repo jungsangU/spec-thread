@@ -156,3 +156,5 @@ Windows 업데이트 추가 점검: 배포 진입점의 -X utf8·UTF-8 환경/st
 ### 설치 호환·완료 안내 추가 보완
 
 구형/현재 앱 실행기의 LF/CRLF·UTF-8 BOM·알려진 python/python3 shebang 차이와 사용자 수정/잘못된 본문 보존을 검사했다. 신규 설치/기존 Monitor 업데이트의 최종 완료 순서, Core/Monitor 실패 시 전체 성공 안내 차단, Core 직접 호출의 안내 유예를 검증했다. 변경 영향에 한정해 setup/bootstrap/management/Windows publication 및 누적 version-sync **62개 중61통과·Windows 전용1생략**이며 전체 회귀는 반복하지 않았다. 실제 공식 Spec Kit1.4.0으로 임시 프로젝트 설치→업데이트의 유예 옵션 연결도 확인했다. 문서 구조/링크·가이드 HTML 생성 대조를 통과했다. 제보한 Windows 실행기 원문 및 해당 장비의 재설치 결과는 미확인이고 실제 demo/app은 수정하지 않았다.
+
+ST-127의 --all 후속은 bootstrap의 신규/업데이트 네 모듈 순서·누락 Monitor 설치·단계별 실패 시 중단/완료 안내 금지·Team 경로/UTF-8 인자·충돌 옵션 차단과 management의 개별 명령/Sync 옵션/제품명 충돌을 검증했다. setup/bootstrap/management/Windows publication 선택 집합52개 중51통과·Windows 전용1생략 후, 추가한 충돌 검사와 최종 변경에 영향받는 bootstrap7개·management7개를 재실행해 통과했다. 나머지 유효 결과는 재사용하고 전체 회귀/앱 업데이트는 실행하지 않았다. Markdown/HTML 동기화·세 HTML의 Chrome 표시/검색/오류 검사도 확인했다. 이 --all 검증의 제품 설치 단계는 임시 프로젝트와 대체 실행기로 호출/중단/안내 연결을 확인한 것이며 실제 네 모듈 다운로드·Team 빌드·Windows 전체 설치를 완료했다는 의미는 아니다. 기존 제품별 실제 설치/실행 근거와 환경별 미확인은 위 항목을 유지한다.

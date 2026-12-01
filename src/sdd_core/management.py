@@ -145,6 +145,7 @@ def main(source, argv):
     options,extra=parser.parse_known_args(argv)
     source=source.resolve();cache=Path(os.environ.get('SPEC_THREAD_CACHE',Path.home()/'.cache/spec-thread')).expanduser().resolve()
     try:
+        if '--all' in extra:raise ValueError('Use specthread install/update --all without a product name')
         if options.background and options.action!='start':raise ValueError('--background is only for server start')
         if options.action in ('status','stop') and extra:raise ValueError('Unknown status/stop options: '+str(extra))
         if options.action in ('connect','publish'):
@@ -177,9 +178,10 @@ def main(source, argv):
             return subprocess.call([sys.executable,'-X','utf8',str(source/'specthread-team'),'install',
                                     '--data-dir',str((options.data_dir or source/'team-data').resolve()),*extra],env=utf8())
         else:
-            if extra:raise ValueError('Unknown Sync install options: '+str(extra))
+            if set(extra)-{'--ssl-trust','--yes'}:raise ValueError('Unknown Sync install options: '+str(extra))
             environment=cache/'sync/runtime'
-            load(source,'specthread').install_packages(environment,[str(source/'sync')],False,interactive=sys.stdin.isatty())
+            load(source,'specthread').install_packages(environment,[str(source/'sync')],'--ssl-trust' in extra,
+                                                       interactive=sys.stdin.isatty() and '--yes' not in extra)
             result={'product':'sync','status':'installed','python':str(executable(environment))}
         print(json.dumps(result,ensure_ascii=False));return result.get('exit_code',0)
     except (OSError,ValueError,KeyError,subprocess.SubprocessError) as error:

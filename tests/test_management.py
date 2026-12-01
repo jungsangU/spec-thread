@@ -30,6 +30,20 @@ class ManagementTest(unittest.TestCase):
             self.assertNotIn('--project',command);self.assertNotIn('sdd_core.setup',command)
             self.assertFalse((Path(tmp)/'.specify').exists())
 
+    def test_sync_install_keeps_explicit_ssl_and_noninteractive_options(self):
+        with TemporaryDirectory() as tmp,patch.dict(os.environ,{'SPEC_THREAD_CACHE':tmp}),patch('sdd_core.management.load') as load,patch('sys.stdin.isatty',return_value=True),redirect_stdout(io.StringIO()):
+            self.assertEqual(manager.main(SOURCE,['update','sync','--ssl-trust','--yes']),0)
+            load.return_value.install_packages.assert_called_once_with(Path(tmp).resolve()/'sync/runtime',[str(SOURCE/'sync')],True,interactive=False)
+            load.reset_mock()
+            self.assertEqual(manager.main(SOURCE,['install','sync']),0)
+            self.assertFalse(load.return_value.install_packages.call_args.args[2])
+
+    def test_all_with_product_name_cannot_silently_drop_team_location(self):
+        from contextlib import redirect_stderr
+        with patch('sdd_core.management.subprocess.call',side_effect=AssertionError('No partial install')),redirect_stderr(io.StringIO()) as output:
+            self.assertEqual(manager.main(SOURCE,['install','core','--all','--data-dir','team-location']),1)
+            self.assertIn('without a product name',output.getvalue())
+
     def test_sync_connect_preserves_url_and_project_without_install_directory_cd(self):
         with TemporaryDirectory() as tmp,patch('sdd_core.management.subprocess.call',return_value=0) as call:
             project=Path(tmp).resolve();(project/'specthread').write_text('existing managed runner',encoding='utf-8')
