@@ -149,6 +149,12 @@ def skill_marker(agent):
     return f"{FOLDERS[agent]}/skills/.spec-thread.json"
 
 
+# Managed Core 0.9.0 entries before the public-contract repair; custom edits still block.
+LEGACY_HASHES['sdd-init'].add('126e04d992ab0e8825160babedc623808e6e22c2073d6deeeec5a6c5ef00fe9b')
+LEGACY_HASHES['sdd-develop'].add('458a72a866d9c53a7a068eaa9b2ddc75574119dbc458e15c3b3476b53c828a2e')
+LEGACY_HASHES['sdd-sync'].add('cbcaa0ed9c768d86c7d3a1b8e8a0f4af8a7f83d0052eee37dfb4e701725a68f5')
+LEGACY_HASHES['sdd-mode'].add('a69bac684a2887118945a001d68b0732669a37e21fc987571a859c2f4d3d4f81')
+
 def bundle():
     resource = files("sdd_core").joinpath("skills")
     conversation = resource.joinpath("_conversation.md").read_bytes()

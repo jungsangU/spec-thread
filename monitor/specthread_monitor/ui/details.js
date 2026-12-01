@@ -321,7 +321,7 @@ function renderWorkDetails(data) {
           : checks.length ? checks.map(({ id, status }) => line(`${id} · ${status}`))
           : [line(work.gate_issue || "현재 기록에서 우선 확인할 Gate를 식별하지 못했습니다.")]),
         sectionBlock("Core 진행 기록", (data.activity.governance_events || []).filter(row => row.work === work.id).slice(-6).reverse().map(row => {
-          const actions={semantic_assessment:"요구·위험 판단",semantic_verification_policy:"검증 방법 판단",official_work:"공식 작업",semantic_review:"의미 검토",user_approval:"사용자 승인",workspace_entry:"작업 대상 확인",semantic_integration:"통합 영향 검토",repair:"원인 수정",report:"결과 보고",implementation_or_semantic_verification:"구현·의미 검증",gate_evaluation:"Gate 판단",gate_reuse:"기존 결과 재사용",gate_execute:"검사 수행",gate_review_recorded:"검토 결과 기록",gate_blocked_unchanged_failure:"동일 실패 재실행 차단"};
+          const actions={semantic_assessment:"요구·위험 판단",semantic_analysis_recheck:"분석 변경 재확인",semantic_verification_policy:"검증 방법 판단",official_work:"공식 작업",semantic_review:"의미 검토",user_approval:"사용자 승인",workspace_entry:"작업 대상 확인",semantic_integration:"통합 영향 검토",repair:"원인 수정",report:"결과 보고",implementation_or_semantic_verification:"구현·의미 검증",gate_evaluation:"Gate 판단",gate_reuse:"기존 결과 재사용",gate_execute:"검사 수행",gate_review_recorded:"검토 결과 기록",gate_blocked_unchanged_failure:"동일 실패 재실행 차단"};
           const states={action_required:"판단 필요",blocked:"진행 차단",completed:"완료",checking:"판정 시작 관측"};
           return line(`${states[row.status] || row.status} · ${row.gate || actions[row.action] || '현재 결과 확인'}${row.gate ? ' · '+(actions[row.action] || '결과 확인') : ''}`);
         }), "실제 Core 관측 이력 · 프로세스 생존이나 모델 호출로 추정하지 않음"),

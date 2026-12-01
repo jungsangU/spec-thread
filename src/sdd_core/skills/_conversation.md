@@ -12,4 +12,6 @@ Read existing facts before asking ONE material question and waiting; accept free
 
 Model/reasoning recommendations are optional static advice, independent of risk; only the user selects them. Never auto switch or add a recommendation call. Stable instructions and dynamic request facts stay separate; use only provider-native caching and never read/retain extra for cache hits. Bytes, token counts, cache cost and latency are different; claim no unmeasured savings. Monitor is optional/fail-open and local; no Team usage/log forwarding or token Gate.
 
+Reuse known environment facts. If the target is not a Git repository, do not repeat Git diff/status checks; confirm Git availability only when unknown and needed. Do not initialize Git automatically.
+
 Examples use python3 on macOS/Linux. Windows tries python then python3 (3.11+) and uses -X utf8; keep argv separate, never file-associate an extensionless script or rejoin inline Python. Provided .cmd/explicit Python entry points preserve UTF-8 JSON/Korean through children/grandchildren. No global settings/permission edits. Existing native tool constraints still apply.

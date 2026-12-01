@@ -213,3 +213,61 @@ class GovernanceTest(unittest.TestCase):
         self.assertEqual(result['error']['code'],'core_internal_error',result)
         self.assertNotIn(work_item(self.root,id)[1]['status'],('completed','failed'))
         self.assertFalse(work_item(self.root,id)[1]['governance']['completion_requested'])
+
+    def test_public_entry_contract_provides_valid_input_without_internal_reads(self):
+        from test_lifecycle_gates import A
+        code,out,error=self.invoke('describe','develop-enter');self.assertEqual(code,0,error)
+        contract=json.loads(out);self.assertIn('JSON file path',contract['options']['--context'])
+        code,out,error=self.invoke('develop-enter',A,'--agent','codex','--stdin',data=contract['example'])
+        self.assertEqual(code,0,error);self.assertEqual(json.loads(out)['next_action'],'semantic_assessment')
+        self.assertIsInstance(describe()['input']['completion']['findings'],list)
+        code,out,error=self.invoke('develop-enter',A,'--agent','codex','--stdin',data={'request':'Unknown alias'})
+        self.assertEqual(code,1);self.assertIn('describe develop-enter',error)
+
+    def test_missing_risk_and_wrong_findings_explain_shape_without_defaulting(self):
+        id=self.enter();plan=self.plan();plan['preparation']['profile']['risks'].pop('auth')
+        result=run(self.root,id,plan)
+        self.assertEqual(result['status'],'blocked');self.assertIn("missing=['auth']",result['error']['reason'])
+        self.assertEqual(work_item(self.root,id)[1].get('verification',{}).get('revisions',[]),[])
+        plan=self.plan();plan['completion']['findings']='A prose conclusion is not an array'
+        result=run(self.root,id,plan);self.assertEqual(result['status'],'blocked');self.assertIn('"assessment"',result['error']['reason'])
+
+    def test_changed_analysis_yields_scoped_context_and_requires_real_resubmission(self):
+        from sdd_core.records import read_document
+        id=self.enter();plan=self.plan();plan.pop('completion');run(self.root,id,plan)
+        (self.root/'specs/a/spec.md').write_text('# Existing contract\nActual changed input requiring semantic review\n',encoding='utf-8')
+        before=(self.root/'.specify/baseline/features.yaml').read_bytes()
+        with patch('sdd_core.governance.stage') as stage:
+            result=run(self.root,id,{})
+            self.assertEqual(result['next_action'],'semantic_analysis_recheck',result)
+            self.assertIn('specs/a/spec.md',result['analysis']['changed_refs'])
+            self.assertEqual(before,(self.root/'.specify/baseline/features.yaml').read_bytes());stage.assert_not_called()
+        actual=copy.deepcopy(self.f.analysis)
+        result=run(self.root,id,{'analysis':actual,'completion':{'findings':[{'assessment':'SAFE','evidence':'Actually reassessed unchanged intent and current contract input'}]}})
+        self.assertEqual(result['status'],'completed',result)
+        self.assertNotEqual(before,(self.root/'.specify/baseline/features.yaml').read_bytes())
+
+    def test_analysis_recheck_cannot_bypass_critical_unknown_or_incomplete_global_reports(self):
+        from test_lifecycle_gates import A
+        id=self.enter();plan=self.plan();plan.pop('completion');run(self.root,id,plan)
+        actual=copy.deepcopy(self.f.analysis);actual['features'][A]['dependencies'][0].update(assessment='UNKNOWN',critical=True)
+        with patch('sdd_core.governance.stage') as stage:
+            result=run(self.root,id,{'analysis':actual})
+            self.assertEqual(result['status'],'blocked',result);self.assertIn('UNKNOWN',result['error']['reason']);stage.assert_not_called()
+        actual=copy.deepcopy(self.f.analysis);actual.update(status='complete',unanalysed=[])
+        result=run(self.root,id,{'analysis':actual})
+        self.assertEqual(result['status'],'blocked',result)
+        self.assertNotEqual(work_item(self.root,id)[1]['status'],'completed')
+
+    def test_final_task_markers_are_recorded_before_completion_without_extra_command_run(self):
+        from sdd_core.evidence import verify_evidence
+        id=self.enter();plan=self.plan()
+        (self.root/'specs/a/tasks.md').write_text('- [x] T001 actual completed scoped change\n',encoding='utf-8')
+        with patch('sdd_core.analysis.recheck_context',side_effect=AssertionError('No extra scan on a valid run')):
+            self.assertEqual(run(self.root,id,plan)['status'],'completed')
+        item=work_item(self.root,id)[1]
+        saved=item['verification']['steps']['tasks'][-1]['evidence']
+        self.assertEqual(saved,verify_evidence(self.root,list(saved)))
+        runs=sum(bool(row.get('execution')) for rows in item['gate_results'].values() for row in rows)
+        self.assertEqual(runs,1)
+        self.assertEqual(run(self.root,id,{})['status'],'completed')

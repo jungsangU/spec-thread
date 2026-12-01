@@ -64,7 +64,7 @@ def write_records(root, records):
 
 def check_findings(findings):
     if not isinstance(findings, list):
-        raise ValueError("findings 배열이 필요합니다")
+        raise ValueError('findings 배열이 필요합니다. 예: [{"assessment":"SAFE","evidence":"실제 확인한 영향 판단 근거"}]. SAFE는 실제 확인한 경우에만 사용하세요.')
     for finding in findings:
         finding = mapping(finding, "finding")
         assessment = finding.get("assessment")

@@ -13,12 +13,26 @@ from .version_sync import require_project
 ORDER=('discovery','specify','clarify','plan','tasks','checklist','implement','analyze','converge')
 
 
-def describe():
+def describe(command='develop-run'):
+    if command=='develop-enter':
+        return {'command':'develop-enter FEATURE_UUID ... --agent codex|claude --stdin',
+                'purpose':'Create one scoped Work after existing preflight; no implementation or approval inferred.',
+                'input':{key:'optional nonblank string; omit unknown facts' for key in ('background','objective','requirements','constraints')},
+                'example':{'objective':'Actual user-requested change'},
+                'options':{'--context':'JSON file path, not request text; --stdin avoids transport files','--assignee':'actual user name only'},
+                'results':{'pending':'use returned work_item and next_action','BLOCKED':'actual missing assignee or current preflight blocker'},
+                'errors':{'invalid_input':'Use a JSON object with the documented string fields; never guess aliases'}}
+    if command=='analysis-record':
+        return {'command':'analysis-record --stdin (or develop-run analysis input)',
+                'input':{'status':'existing not_started|partial|complete contract','unanalysed':['actual remaining scope'],
+                         'paths':['actual assessed input paths'],'evidence':['actual supporting references'],
+                         'features':{'FEATURE_UUID':{'discovery':'actual existing Discovery checks','dependencies':'actual SAFE|UNKNOWN|CONFLICT findings'}}},
+                'constraints':['No automatic hash refresh or READY/PASS','complete still requires every active Feature report','Preserve actual unanalysed scope; no downgrade to bypass checks']}
     return {'command':'develop-run WORK_ID --stdin [--confirm HASH]',
             'purpose':'Run all ready deterministic governance; return only for actual agent/user work.',
             'input':{'preparation':{'profile':{'reason':'semantic classification','basis':['actual local evidence'],
                         'findings':[{'assessment':'SAFE|UNKNOWN|CONFLICT','evidence':'actual reasoning'}],
-                        'risks':{name:'boolean' for name in verification.RISKS},
+                        'risks':{name:'required boolean; never default an unassessed risk to false' for name in verification.RISKS},
                         'profile':'optional chosen profile; Core enforces risk floor and monotonicity','uncertain':'optional actual important uncertainty boolean',
                         'additional_steps':'optional actual extra required official steps',
                         'conditions':{key:'optional boolean' for key in ('spec_changed','clarify','discovery')},
@@ -34,9 +48,10 @@ def describe():
                      'procedures':{'STEP':{'status':'done|reused','conclusion':'actual conclusion','evidence':['existing file'],
                                            'paths':'required for official reviews','source':'required for recorded review reuse'}},
                      'reviews':{'GATE_ID':{'status':'PASS|FAIL|UNKNOWN|NOT_RUN','reviewer':'actual reviewer','conclusion':'actual review','review_token':'current token returned by semantic_review'}},
-                     'completion':{'findings':'nonempty actual impact findings','actual_features':'optional subset',
+                     'completion':{'findings':[{'assessment':'SAFE|UNKNOWN|CONFLICT','evidence':'actual impact conclusion','critical':'optional boolean; critical UNKNOWN and CONFLICT block'}],'actual_features':'optional subset',
                                    'development_context':'optional material logic/outcome','evidence':'optional actual references'},
                      'source_changes':'optional existing Source Map CAS deltas',
+                     'analysis':'optional actual rechecked analysis-record plan; see describe analysis-record',
                      'scope':{'features':'actual initial/additional confirmed UUIDs','reason':'actual scope/contract impact'},
                      'policy':{'schema_version':1,'status':'configured','reason':'actual project verification basis','basis':['existing evidence'],
                                'project':{'gates':'actual templates: Gate fields above plus profiles/mandatory; targets may be $scope'},'features':'Feature UUID to gate templates'},
@@ -198,7 +213,7 @@ def retain_completion(root, identifier, plan):
 
 def _run(root, identifier, payload, confirm=None):
     mapping(payload,'governance input')
-    if set(payload)-{'preparation','procedures','reviews','completion','source_changes','adapter','integration','resume','session','scope','policy'}:
+    if set(payload)-{'preparation','procedures','reviews','completion','source_changes','adapter','integration','resume','session','scope','policy','analysis'}:
         raise ValueError('Unknown governance input; use describe')
     if 'resume' in payload and type(payload['resume']) is not bool:raise ValueError('resume must be boolean')
     if 'session' in payload and (not isinstance(payload['session'],str) or not payload['session'].strip()):raise ValueError('session must be the actual native session identifier')
@@ -239,8 +254,20 @@ def _run(root, identifier, payload, confirm=None):
         return respond(identifier,'official_work',['Discovery READY and confirmed initial scope'],constraints=['No permanent provisional Feature UUID.'])
     require_project(root,scope=item['declared_features']+item['actual_features'])
     if item.get('kind')!='reconciliation':
-        from .analysis import develop_check
-        develop_check(root,item['declared_features']+item['actual_features'])
+        from .analysis import develop_check, recheck_context, record_analysis
+        if 'analysis' in payload:
+            record_analysis(root,mapping(payload['analysis'],'actual rechecked analysis'))
+        try:
+            develop_check(root,item['declared_features']+item['actual_features'])
+        except ValueError as error:
+            # No extra scan on valid runs. Enrich a real stale-analysis failure,
+            # preserving structural/critical-dependency errors as blockers.
+            try:recheck=recheck_context(root,item['declared_features']+item['actual_features'])
+            except (OSError,ValueError,KeyError,TypeError,AttributeError):raise error
+            if recheck:
+                return respond(identifier,'semantic_analysis_recheck',['actual rechecked analysis plan'],analysis=recheck,
+                               contract=describe('analysis-record'),constraints=['Do not auto-refresh hashes or invent READY; actual semantic reassessment is required.'])
+            raise
     if item.get('verification',{}).get('revisions') and set(item['verification']['revisions'][-1]['scope'])!=set(item['declared_features']+item['actual_features']) and 'preparation' not in payload:
         return respond(identifier,'semantic_assessment',['preparation.profile for current authorized scope'])
     if 'policy' in payload:

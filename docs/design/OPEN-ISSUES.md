@@ -158,3 +158,11 @@ Windows 업데이트 추가 점검: 배포 진입점의 -X utf8·UTF-8 환경/st
 구형/현재 앱 실행기의 LF/CRLF·UTF-8 BOM·알려진 python/python3 shebang 차이와 사용자 수정/잘못된 본문 보존을 검사했다. 신규 설치/기존 Monitor 업데이트의 최종 완료 순서, Core/Monitor 실패 시 전체 성공 안내 차단, Core 직접 호출의 안내 유예를 검증했다. 변경 영향에 한정해 setup/bootstrap/management/Windows publication 및 누적 version-sync **62개 중61통과·Windows 전용1생략**이며 전체 회귀는 반복하지 않았다. 실제 공식 Spec Kit1.4.0으로 임시 프로젝트 설치→업데이트의 유예 옵션 연결도 확인했다. 문서 구조/링크·가이드 HTML 생성 대조를 통과했다. 제보한 Windows 실행기 원문 및 해당 장비의 재설치 결과는 미확인이고 실제 demo/app은 수정하지 않았다.
 
 ST-127의 --all 후속은 bootstrap의 신규/업데이트 네 모듈 순서·누락 Monitor 설치·단계별 실패 시 중단/완료 안내 금지·Team 경로/UTF-8 인자·충돌 옵션 차단과 management의 개별 명령/Sync 옵션/제품명 충돌을 검증했다. setup/bootstrap/management/Windows publication 선택 집합52개 중51통과·Windows 전용1생략 후, 추가한 충돌 검사와 최종 변경에 영향받는 bootstrap7개·management7개를 재실행해 통과했다. 나머지 유효 결과는 재사용하고 전체 회귀/앱 업데이트는 실행하지 않았다. Markdown/HTML 동기화·세 HTML의 Chrome 표시/검색/오류 검사도 확인했다. 이 --all 검증의 제품 설치 단계는 임시 프로젝트와 대체 실행기로 호출/중단/안내 연결을 확인한 것이며 실제 네 모듈 다운로드·Team 빌드·Windows 전체 설치를 완료했다는 의미는 아니다. 기존 제품별 실제 설치/실행 근거와 환경별 미확인은 위 항목을 유지한다.
+
+### 공개 입력·실제 분석 재확인 보완
+
+사용자는 실제 세션 분석 후 기존 SDD 설계를 유지하는 수정을 요청했다. 11/30의 Core0.7 신규 메뉴 작업과12/01의 Core0.9 신규 이름 작업은 같은 모델이지만 요청/초기 코드가 달라 통제 비교가 아니다. 확인한 기록에서 첫 입력27320→21954토큰, 모델 응답25→30개, 캐시 포함 누적 입력1116314→1164299토큰으로 기본 지침 감소가 전체 효율 개선을 보장하지 않았다. 진입 입력 추측·부족한 공개 계약·분석 변경 복구·완료 후 tasks 변경을 보완 대상으로 삼았으며 캐시 합계를 단일 컨텍스트/비용으로 해석하지 않는다.
+
+describe의 진입/실행/분석 계약·정상 JSON 예시·필수 위험 누락/잘못된 findings 오류를 보완했다. 기존 develop_check가 실제 실패했을 때만 변경 참조와 이전 대상/의존 판단을 읽기 전용으로 구성하며 정상 경로는 추가 분석 스캔을 하지 않는다. 같은 develop-run의 analysis는 Agent가 실제 재확인한 기존 record_analysis 입력만 받는다. 자동 READY·해시 갱신·complete 조건 완화·필수 Gate/Scope 승인 우회·새 작업 파서/검증 엔진은 없다. task 표식/절차 증거는 완료 전 정리하도록 지침을 맞췄고 이미 확인한 Git 유무도 재사용한다.
+
+변경 영향의 governance20·fileless14·verification-profiles18·lifecycle-gates28·version-sync14·token-optimization6, 고유100개가 통과했다. 최종 거버넌스 보완 후 영향받는34개를 재실행하고 나머지 유효 결과는 재사용했다. 핵심 UNKNOWN·불완전한 전체 보고서 차단·실제 재확인 전 무쓰기·정상 입력·작업 증거 현재성·필수 검사1회·승인/격리를 포함한다. 실제 공식 Spec Kit1.4.0과 Codex/Claude 두 설치 구조에서 기존0.9→보완0.9 Skill 업데이트 및 Baseline 바이트 보존을 확인했다. 이는 네이티브 모델 실행 검증이 아니며 새 실제 세션의 토큰·왕복 개선은 미측정이다. 사용자 demo/app·기존 세션은 변경하지 않았고 Windows 실제 실행·전체 회귀를 반복하지 않았다.

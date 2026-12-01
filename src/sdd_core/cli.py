@@ -224,15 +224,17 @@ def main(argv=None):
     group=query_command.add_mutually_exclusive_group(required=True)
     group.add_argument('--feature');group.add_argument('--work');group.add_argument('--document')
     query_command.add_argument('--section');query_command.add_argument('--history',action='store_true')
-    enter_command=commands.add_parser('develop-enter',help='Preflight, assignee check, start and scoped current context')
+    enter_command=commands.add_parser('develop-enter',help='Preflight, assignee check, start and scoped current context',
+                                    epilog='stdin example: {"objective":"Actual request"}. Optional background/requirements/constraints are strings. See describe develop-enter.')
     enter_command.add_argument('features',nargs='*');enter_command.add_argument('--agent',required=True,choices=['codex','claude'])
-    enter_command.add_argument('--context',type=Path);enter_command.add_argument('--related',action='append',default=[])
+    enter_command.add_argument('--context',type=Path,help='JSON file path, not request text; use --stdin for a JSON object');enter_command.add_argument('--related',action='append',default=[])
     enter_command.add_argument('--discovery',action='store_true');enter_command.add_argument('--assignee',help='Actual supplied name; Core creates a missing developer profile')
     for name in ('develop-prepare','develop-finish'):
         command=commands.add_parser(name);command.add_argument('id');command.add_argument('plan',type=Path,nargs='?')
         if name=='develop-prepare':
             command.add_argument('--apply',action='store_true');command.add_argument('--confirm');command.add_argument('--ceo-confirm')
-    commands.add_parser('describe',help='Public governance input/result/error contract; no internal source inspection')
+    contract_command=commands.add_parser('describe',help='Public governance input/result/error contract; no internal source inspection')
+    contract_command.add_argument('topic',nargs='?',default='develop-run',choices=['develop-run','develop-enter','analysis-record'])
     run_command=commands.add_parser('develop-run',help='Continue deterministic governance; yield only for agent/user work')
     run_command.add_argument('id');run_command.add_argument('plan',type=Path,nargs='?');run_command.add_argument('--confirm')
     input_commands = {name: 'plan' for name in ('discovery-gate','complete','version-sync','analysis-record','feature-register',
@@ -266,7 +268,7 @@ def main(argv=None):
             # Recovery below still precedes state-changing operations.
         if args.command=='describe':
             from .governance import describe
-            print(json.dumps(describe(),ensure_ascii=False));return 0
+            print(json.dumps(describe(args.topic),ensure_ascii=False));return 0
         if args.command == "team-snapshot":
             from .team_snapshot import snapshot
             print(json.dumps(snapshot(root), ensure_ascii=False))
@@ -531,6 +533,8 @@ def main(argv=None):
                     return 2
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
         print(error, file=sys.stderr)
+        if args.command=='develop-enter':
+            print('입력 계약: describe develop-enter. --stdin 예: {"objective":"실제 요청"}; --context는 JSON 파일 경로입니다.',file=sys.stderr)
         return 1
     return 0
 

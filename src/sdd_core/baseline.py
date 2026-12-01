@@ -235,7 +235,7 @@ def validate_work_item(root, item, feature_ids, work_ids):
         context = mapping(item["request_context"], "request_context")
         for name, value in context.items():
             if name not in {"background", "objective", "requirements", "constraints"}:
-                raise ValueError(f"알 수 없는 시작 맥락 항목: {name}")
+                raise ValueError(f'알 수 없는 시작 맥락 항목: {name}. 허용 항목: background/objective/requirements/constraints (문자열). 예: {{"objective":"실제 요청"}}. describe develop-enter로 확인하세요.')
             nonempty(value, f"request_context.{name}")
 
     if "development_context" in item:

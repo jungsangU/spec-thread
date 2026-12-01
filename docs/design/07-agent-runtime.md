@@ -58,6 +58,8 @@ Core 0.6.0은 네 Skill(sdd-init/develop/sync/mode)을 같은 공통 원문·대
 
 ## Core 0.9.0 일반 실행·재개 인터페이스
 
+`describe develop-enter`는 진입 계약을, 인자 없는 describe 또는 `describe develop-run`은 일반 실행 계약을 제공한다. 진입 stdin은 `{"objective":"실제 요청"}` 같은 객체이며 background/requirements/constraints도 선택 문자열이다. --context는 문장이 아니라 JSON 파일 경로다. profile.risks는 모든 위험 항목을 실제 boolean으로 판단해야 하며 누락값을 false로 채우지 않는다. completion.findings는 문자열이 아니라 비어 있지 않은 assessment/evidence 객체 배열이다. 잘못된 입력은 기존 검증으로 차단하되 허용 필드·누락 항목·정확한 형태를 공개 안내한다.
+
 `develop-enter`는 기존 진입/담당자/Work 생성과 필요한 대상 위치를 제공한다. 실제 사용자가 제공한 이름은 --assignee로 전달하면 누락 프로필 생성도 같은 호출에서 처리한다. Source Map의 현재 레코드 해시를 함께 반환해 CAS용 재조회/해시 추정을 줄인다. 이후 정상 개발의 상위 인터페이스는 `develop-run WORK_ID --stdin [--confirm HASH]`다. `describe`는 설치된 Core의 실제 공개 입력·출력·오류 계약을 JSON으로 제공한다. 일반 대상 프로젝트 Agent는 이 계약과 필요한 help를 사용하고 Core Python/테스트/설치 자원·제품 설계·협업 이력을 기본 컨텍스트로 읽지 않는다. 공개 정보로 해결되지 않는 실제 Core 결함이면 관련 구간 진단을 허용하되 설치 Core 임의 수정/필수 검증 우회는 금지한다. 본 제품 개발/결함 분석은 이 제한과 별개다.
 
 | 입력 | 의미와 Core 처리 |
@@ -68,6 +70,7 @@ Core 0.6.0은 네 Skill(sdd-init/develop/sync/mode)을 같은 공통 원문·대
 | reviews | Gate ID별 실제 reviewer/status/conclusion 및 반환된 review_token. 현재 정의/입력/환경이 바뀌면 이전 토큰을 거부하고 새 의미 검토 요청 |
 | completion | 실제 비어 있지 않은 findings, 선택 actual_features/development_context/evidence. Core는 안전한 현행 기록과 완료 의도만 유지하고 모든 필수 증거를 검사 |
 | source_changes | 기존 Source Map 레코드 CAS 델타. 전체 파일을 반복 전송하지 않음 |
+| analysis | 기존 analysis-record 규격의 실제 재확인 결과. Core는 기존 분석 기록 함수를 재사용하며 대상·의존성 READY, 핵심 UNKNOWN/CONFLICT, partial/complete 조건을 동일하게 검증. 임의 해시 갱신·자동 READY·Scope 승인 대체 없음 |
 | scope | 실제 초기/추가 confirmed Feature UUID와 reason. 최초 Isolated Discovery는 기존 READY 연결, 확대는 기존 구체적 사용자 승인 후 새 범위 의미 재분류 |
 | adapter / integration | 실제 네이티브 경로·권한/Hook 근거와 기존 통합 preview/findings/resolutions. Core가 원본/사본·FIFO·검증·반영 경계를 유지 |
 | resume / session | 의도적 suspended를 재개할 때 true. 호스트 환경에 ID가 없으면 실제 네이티브 session 식별자를 제공하며 추정하지 않음 |
@@ -77,6 +80,7 @@ Core는 미승인 상태면 승인 미리보기와 해시만 반환하고 기록
 | 결과 | Agent가 해야 할 실제 작업 |
 | --- | --- |
 | action_required / semantic_assessment·semantic_verification_policy | 요구·위험·중요 불확실성 또는 미확인 검증 방법의 실제 의미 판단 |
+| semantic_analysis_recheck | 변경된 분석 입력/증거 참조·오래된 대상 ID·대상/의존성의 이전 판단을 반환. previous는 미검증 과거 맥락이며 승인된 재제출안이 아니다. 실제 재확인 후 같은 Work의 analysis 입력으로 제출하며 기존 complete의 모든 활성 보고서 조건·미분석 범위·의존성 차단을 유지 |
 | official_work / implementation_or_semantic_verification | 필수 공식 Skill 수행·범위 내 구현/실제 의미 검증. Core는 공식 의미 작업을 대체하지 않음 |
 | semantic_review | 반환한 현재 입력 토큰에 대응하는 실제 검토. 옛 결과를 새 코드 PASS로 재제출하지 않음 |
 | user_approval | 정확한 현재 미리보기에 대한 사용자 승인 요청·전달. 해시 계산/호스트 권한은 동의가 아님 |
@@ -88,6 +92,8 @@ Core는 미승인 상태면 승인 미리보기와 해시만 반환하고 기록
 종료0은 완료 또는 실제 Agent 작업 대기,2는 실행/정책 차단이다. JSON 입력 자체의 형식 오류는 기존 파서의1/2 경로를 유지한다. `governance_blocked`, `verification_failed`, `unchanged_failure`, `core_internal_error`는 원인/해결 대상/변경 후 재시도 가능성을 제공하며 단순 다음 내부 CLI 목록을 반환하지 않는다. 인터페이스 계약으로 해결할 수 없는 실제 Core 결함은 필요한 범위의 내부 조회로 진단한다. 예상 밖의 내부 오류도 완료/failed로 꾸미지 않고 수정할 수 있는 현재 Work 상태와 이미 확인한 증거를 보존한다.
 
 한 호출 안에서 읽은 동일 Baseline 바이트의 YAML 파싱을 메모리에서 재사용한다. 매 읽기 실제 바이트를 다시 확인하므로 외부/동시 변경과 내부 쓰기가 갱신되며 요청 종료 후 폐기한다. 영속 캐시/상태 DB/분석 산출물은 없다. 메타데이터는 기존 짧은 잠금/CAS·단계별 원자 쓰기를 사용하고 테스트/승인/의미 판단 대기에는 잠금을 보유하지 않는다. 완료/failed는 재개하지 않는다. 중복 완료 요청은 동일 종료 결과를 보고하고 실제 절차/승인/검증 이력을 늘리지 않는다.
+
+실제 완료한 공식 task 체크박스와 관련 절차 증거는 Core 완료 요청 전에 갱신·제출한다. 완료 후 tasks.md를 수정하는 순서를 정상 경로로 사용하지 않는다. 이를 위해 자동 체크/새 Task 파서·Gate를 추가하지 않으며 문서 표식 변경의 재검증 여부는 기존 Gate 입력/증거 현재성 규칙이 결정한다. Git 저장소 유무처럼 이미 확인한 환경 사실도 재사용하고 Git 초기화는 자동 수행하지 않는다.
 
 기존 develop-prepare/finish·profile/gates/stage-check/transition 등의 아래 세부 계약은 호환/진단용이다. 정상 경로에서 Agent가 이 순서를 다시 연결하지 않는다.
 

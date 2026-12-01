@@ -2,6 +2,8 @@
 
 `sdd-init`은 공식 설치 상태, constitution, 분석 범위와 기존 산출물을 먼저 확인한다. 초기 질문은 [대화형 진행](conversation-flow.md)에 따라 지금 필요한 한 항목씩 묻고 기존 답과 자료를 재사용한다. 질문 순서를 이유로 기존 분석·Discovery Gate를 생략하지 않는다.
 
+정상 개발 중 기존 분석 입력이 바뀌면 develop-run이 읽기 전용 변경 참조와 이전 대상/의존 판단을 반환하고 실제 의미 재확인을 기다린다. 확인 결과는 같은 명령의 analysis 입력으로 기존 record_analysis에 전달할 수 있다. 별도 분석 엔진·자동 해시 갱신/READY는 없으며 기존 analysis-record도 호환한다. not_started·핵심 UNKNOWN/CONFLICT·complete의 모든 활성 보고서 조건은 유지한다. [공개 입력·반환 계약](07-agent-runtime.md).
+
 | 경로 | 분석 순서 | 검증 초점 |
 | --- | --- | --- |
 | Greenfield | 공식 `specify`로 초기 명세 → 전체 업무 흐름 분석 → 잠정 Feature 분리 → 공식 `clarify`를 재사용하는 반복 상세화 → Discovery Gate → Feature 확정 | 업무 흐름, 요구사항·수용 시나리오와 Feature 경계의 일관성 |

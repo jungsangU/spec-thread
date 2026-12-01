@@ -10,6 +10,37 @@ def feature_basis(feature):
     return content_hash({key: feature[key] for key in ("id", "status", "spec_path", "dependencies")})
 
 
+def recheck_context(root, identifiers):
+    """Read-only changed references and prior scoped findings, never a new verdict."""
+    document=read_document(root,'features.yaml');analysis=document['analysis']
+    if analysis['status']=='not_started':return None  # Existing initial-analysis block remains authoritative.
+    changed=[]
+    def inspect(saved, evidence=False):
+        for ref, old in saved.items():
+            try:
+                current=(verify_evidence(root,[ref]) if evidence else input_files(root,[ref]))[ref]
+                if current!=old:changed.append(ref)
+            except (OSError,ValueError):changed.append(ref)
+    inspect(analysis.get('inputs',{}));inspect(analysis.get('evidence',{}),True)
+    index={f['id']:f for f in document['features']};pending=list(identifiers);reports={};stale=[]
+    while pending:
+        id=pending.pop()
+        if id not in index or index[id]['status']!='active':return None
+        if id in reports:continue
+        feature=index[id];report=feature.get('discovery',{})
+        reports[id]={'discovery':report.get('plan'), 'dependencies':report.get('dependencies',[])}
+        inspect(report.get('inputs',{}));inspect(report.get('evidence',{}),True)
+        if report.get('analysis_hash')!=content_hash(analysis) or report.get('feature_hash')!=feature_basis(feature):stale.append(id)
+        pending.extend(row['feature_id'] for row in feature['dependencies'])
+    if not changed and not stale:return None
+    return {'changed_refs':sorted(set(changed)),'stale_features':sorted(stale),
+            'previous':{'status':analysis['status'],'unanalysed':analysis['unanalysed'],
+                        'paths':list(analysis.get('inputs',{})),'evidence':list(analysis.get('evidence',{})),
+                        'features':reports},
+            'other_active_features':[f['id'] for f in document['features'] if f['status']=='active' and f['id'] not in reports],
+            'note':'Previous findings are unverified context, not an approved resubmission. Existing complete/partial and dependency rules remain binding.'}
+
+
 @metadata_transaction
 def record_analysis(root, plan):
     validate(root)

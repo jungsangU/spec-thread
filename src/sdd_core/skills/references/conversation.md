@@ -24,7 +24,7 @@ Use concise stage/result/next-action prose, whitespace and modest emphasis. No g
 
 ### Scoped context and direct execution
 
-Load common facts with session only when unknown, then query the explicit target. Reuse current facts across Work Items and restore only affected/missing information after changes, integration, uncertainty or actual compaction. No history sweep, summary file, context DB or new knowledge cache. Default develop-enter → semantic scope/risk judgment → develop-prepare → implementation/real procedures → develop-finish; Isolated retains its verified Workspace/integration route. Do not surround integrated commands with duplicate status/preflight/profile/Gates/completion calls. IDs/options use argv, semantic objects stdin; no transport JSON. Preserve existing project/Team ownership, approval and evidence contracts.
+Load common facts with session only when unknown, then query the explicit target. Reuse current facts across Work Items and restore only affected/missing information after changes, integration, uncertainty or actual compaction. No history sweep, summary file, context DB or new knowledge cache. Normal flow is develop-enter → develop-run, returning only for actual meaning/implementation/approval or repair; Isolated retains its verified Workspace/integration route. Do not surround integrated commands with duplicate status/preflight/profile/Gates/completion calls. IDs/options use argv, semantic objects stdin; no transport JSON. Preserve existing project/Team ownership, approval and evidence contracts.
 
 ### Platform-safe Core execution
 

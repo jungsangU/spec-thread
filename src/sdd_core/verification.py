@@ -138,7 +138,9 @@ def profile_preview(root, identifier, plan):
     check_findings(findings)
     risks = mapping(plan.get('risks'), 'risks')
     if set(risks) != set(RISKS) or any(type(value) is not bool for value in risks.values()):
-        raise ValueError('모든 계약·의존성 위험 항목을 boolean으로 판단하세요')
+        missing=sorted(set(RISKS)-set(risks));extra=sorted(set(risks)-set(RISKS))
+        invalid=sorted(name for name,value in risks.items() if type(value) is not bool)
+        raise ValueError(f'모든 계약·의존성 위험 항목을 boolean으로 판단하세요. missing={missing}, unknown={extra}, non_boolean={invalid}. describe develop-run으로 계약을 확인하세요. 미평가 위험을 false로 채우지 마세요.')
     risks = dict(risks)
     previous = item.get('verification', {}).get('revisions', [])
     old = profile_record(item) if previous else None
