@@ -107,6 +107,8 @@ class GovernanceTest(unittest.TestCase):
             second=run(sample.origin,sample.id,{'adapter':adapter,'integration':{'preview':content_hash(first['integration']['preview']),'findings':completion['findings']}})
             self.assertEqual(second['status'],'completed',second)
             self.assertEqual(work_item(sample.origin,sample.id)[1]['status'],'completed')
+            self.assertTrue(second['verification']['available'],second)
+            self.assertEqual(second['verification']['basis'],'recorded_completion')
         finally:sample.doCleanups()
 
     def test_current_policy_is_composed_by_core_and_changed_required_gate_needs_approval(self):
@@ -333,3 +335,74 @@ class GovernanceTest(unittest.TestCase):
             self.assertEqual(probe.call_args.args[0],['git','rev-parse','--is-inside-work-tree'])
         self.assertEqual(describe()['input']['completion']['evidence'][0].keys(),{'ref'})
         self.assertEqual(describe()['topics'],['develop-enter','develop-run','analysis-record'])
+
+    def test_entry_contract_matches_full_profile_and_retains_optional_and_policy_routes(self):
+        from test_lifecycle_gates import A
+        from sdd_core.records import write_document
+        from sdd_core.verification import empty_registry
+        code,out,error=self.invoke('develop-enter',A,'--agent','codex','--stdin',data={'objective':'Actual scoped request'})
+        self.assertEqual(code,0,error);entry=json.loads(out)
+        self.assertEqual(entry['input_contract']['preparation']['profile'],describe()['input']['preparation']['profile'])
+        self.assertIn('reviews',entry['contract_notes']['optional_fields'])
+        self.assertIn('gates',entry['contract_notes']['optional_fields'][0])
+        self.assertEqual(entry['contract_notes']['full_contract'],'describe develop-run')
+        self.assertLess(len(json.dumps(entry['input_contract'])),len(json.dumps(describe()['input'])))
+        write_document(self.root,'verification.yaml',empty_registry())
+        from sdd_core.development import entry_contract
+        missing=entry_contract(self.root)
+        self.assertIn('policy',missing['required_input']);self.assertEqual(missing['input_contract']['policy'],describe()['input']['policy'])
+
+    def test_completion_response_keeps_stderr_proof_and_never_claims_current_revalidation(self):
+        id=self.enter();plan=self.plan()
+        result=run(self.root,id,plan);self.assertEqual(result['status'],'completed',result)
+        report=result['verification'];self.assertTrue(report['available'])
+        self.assertEqual(report['basis'],'recorded_completion');self.assertFalse(report['current_inputs_rechecked'])
+        item=work_item(self.root,id)[1];stored=item['gate_results']['project-tests'][-1]
+        gate=next(g for g in report['gates'] if g['id']=='project-tests')
+        self.assertEqual(gate['evidence'],stored['evidence']);self.assertEqual(gate['execution']['exit_code'],0)
+        self.assertEqual(gate['execution'].get('stderr',''),stored['execution']['stderr'])
+        self.assertEqual(gate['execution_records'],1)
+        before=(self.root/'.specify/baseline/work-items.yaml').read_bytes()
+        (self.root/'app.py').write_text('value = 999\n',encoding='utf-8')
+        with patch('sdd_core.governance.stage',side_effect=AssertionError('Terminal Work must not rerun tests')):
+            replay=run(self.root,id,{})
+        self.assertFalse(replay['verification']['current_inputs_rechecked'])
+        self.assertEqual(before,(self.root/'.specify/baseline/work-items.yaml').read_bytes())
+
+    def test_unknown_stdout_requires_original_review_and_stderr_warning_is_verbatim(self):
+        id=self.enter();plan=self.plan()
+        plan['preparation']['gates']=[{'id':'diagnostics','kind':'command','rationale':'Actual scoped diagnostic command',
+            'paths':['app.py'],'command':[sys.executable,'-c','import sys; print("未知の注意事項"); print("WARNING: actual diagnostic", file=sys.stderr)'],
+            'evidence_requirement':'Actual command log'}]
+        result=run(self.root,id,plan);self.assertEqual(result['status'],'completed',result)
+        report=result['verification'];self.assertTrue(report['original_output_required'])
+        gate=next(g for g in report['gates'] if g['id']=='diagnostics')
+        self.assertTrue(gate['original_output_required']);self.assertIn('WARNING: actual diagnostic',gate['execution']['stderr'])
+        stored=work_item(self.root,id)[1]['gate_results']['diagnostics'][-1]
+        self.assertIn('未知の注意事項',stored['execution']['stdout'])
+        code,out,error=self.invoke('query','--work',id,'--history')
+        self.assertEqual(code,0,error);self.assertIn('未知の注意事項',out)
+
+    def test_missing_old_proof_and_summary_errors_require_detail_without_reopening(self):
+        from sdd_core.development import completion_report
+        id=self.enter();run(self.root,id,self.plan())
+        item=copy.deepcopy(work_item(self.root,id)[1]);item['gate_results']={}
+        with patch('sdd_core.gates.work_item',return_value=({},item)):
+            report=completion_report(self.root,id)
+        self.assertFalse(report['available']);self.assertTrue(report['original_output_required'])
+        with patch('sdd_core.development.completion_report',side_effect=ValueError('Original proof unavailable')):
+            result=run(self.root,id,{})
+        self.assertEqual(result['status'],'completed');self.assertFalse(result['verification']['available'])
+        self.assertTrue(result['verification']['original_output_required'])
+
+    def test_failed_gate_keeps_full_diagnostics_and_cannot_get_completion_summary(self):
+        id=self.enter();plan=self.plan()
+        plan['preparation']['gates']=[{'id':'actual-failure','kind':'command','rationale':'Verify actual failure reporting',
+            'paths':['app.py'],'command':[sys.executable,'-c','import sys; print("unabridged output"); print("actual stderr failure",file=sys.stderr); sys.exit(1)'],
+            'evidence_requirement':'Actual failure log'}]
+        result=run(self.root,id,plan)
+        self.assertEqual(result['status'],'blocked',result);self.assertNotIn('verification',result)
+        execution=result['error']['execution']
+        self.assertEqual(execution['exit_code'],1)
+        self.assertIn('unabridged output',execution['stdout']);self.assertIn('actual stderr failure',execution['stderr'])
+        self.assertNotEqual(work_item(self.root,id)[1]['status'],'completed')

@@ -406,6 +406,12 @@ def run(root, identifier, payload, *, confirm=None):
         result={'status':'blocked','work_item':identifier,'next_action':'repair',
                 'error':{'code':'governance_blocked' if isinstance(error,(OSError,ValueError,KeyError,TypeError)) else 'core_internal_error','reason':str(error),'type':type(error).__name__,'retryable_after_change':True},
                 'constraints':['Use describe/help first; inspect only relevant internals for a genuine unresolved Core defect.']}
+    if result.get('status')=='completed':
+        try:result['verification']=development.completion_report(root,identifier)
+        except Exception as error:
+            # Presentation cannot reopen/undo a completed Work or fabricate proof.
+            result['verification']={'available':False,'original_output_required':True,
+                                    'reason':str(error),'detail':f'query --work {identifier} --history'}
     # Work observations must not create a second alias for a native session.
     observe_core(root,identifier,result['status'],result.get('next_action','report'))
     return result

@@ -26,6 +26,47 @@ def completion_evidence(root, rows):
     for row in rows:project_path(root,row['ref'].partition('#')[0])
 
 
+def entry_contract(root):
+    """Select existing public schemas; never a second policy/approval engine."""
+    from .governance import describe
+    full=describe();inputs={'preparation':{'profile':deepcopy(full['input']['preparation']['profile'])}}
+    required=['preparation.profile']
+    if read_document(root,'verification.yaml')['status']!='configured':
+        inputs['policy']=deepcopy(full['input']['policy']);required.append('policy')
+    return {'required_input':required,'input_contract':inputs,
+            'contract_notes':{'risk_rule':full['risk_rule'],'constraints':full['constraints'],
+                              'optional_fields':['preparation.gates','reviews','completion','source_changes','analysis','scope','adapter','integration'],
+                              'full_contract':'describe develop-run'}}
+
+
+def completion_report(root, identifier):
+    """Stored final proof, not a current-input revalidation or another test run."""
+    from .gates import work_item,result_summary
+    _,item=work_item(root,identifier)
+    if item['status']!='completed':raise ValueError('완료 전 검증 요약을 만들 수 없습니다')
+    statuses=item.get('validation',{}).get('gate_status',[])
+    gates=[];incomplete=not bool(statuses)
+    for status in statuses:
+        history=item.get('gate_results',{}).get(status['id'],[])
+        if not history:
+            incomplete=True;gates.append({**status,'detail_required':True});continue
+        stored=history[-1];summary=result_summary(stored)
+        execution=stored.get('execution',{})
+        # Unknown stdout may contain arbitrary-language warnings. Never infer
+        # absence of warnings from a regex or from exit 0 alone.
+        detail_required=bool(execution.get('stdout')) or stored.get('status')!='PASS'
+        gates.append({'id':status['id'],**summary,
+                      'execution_records':sum(bool(r.get('execution')) and not r.get('reused_from') for r in history),
+                      'original_output_required':detail_required})
+        incomplete=incomplete or detail_required
+    available=bool(statuses) and all(row.get('status')=='PASS' for row in statuses) and all(gate.get('status')=='PASS' and not gate.get('detail_required') for gate in gates)
+    incomplete=incomplete or not available
+    return {'available':available,'basis':'recorded_completion','completed_at':item.get('completed_at'),
+            'current_inputs_rechecked':False,'gates':gates,'original_output_required':incomplete,
+            'detail':f'query --work {identifier} --history',
+            'note':'Stored proof at completion; not a fresh PASS after later changes. stderr is returned verbatim. Omitted stdout requires original review; no generic warning-free or test-case-count inference.'}
+
+
 def session(root, agent=None):
     from .version_sync import require_project, __version__
     from .workspaces import config, reference
@@ -136,6 +177,7 @@ def enter(root, agent, features, context=None, *, related=None, discovery=False,
         row=workspaces.create(root,identifier)
         result.update(root=row['workspace'],next_action='workspace_entry',required_input=['actual native adapter proof'])
     else:
+        result.update(entry_contract(root))
         result['features']=[]
         for id in features:
             selected=query(root,feature=id)

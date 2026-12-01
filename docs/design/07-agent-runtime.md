@@ -58,6 +58,12 @@ Core 0.6.0은 네 Skill(sdd-init/develop/sync/mode)을 같은 공통 원문·대
 
 ## Core 0.9.0 일반 실행·재개 인터페이스
 
+Direct 진입의 input_contract는 전체 describe에서 현재 필요한 profile 계약을 그대로 선택한다. 위험 항목·불확실성·조건·Strict 검토 고려 사항을 잘라내지 않는다. 검증 정책이 unconfigured이면 policy 계약/필요 입력도 포함한다. 선택 추가 Gate·검토·Scope/adapter/통합 등의 존재와 전체 계약 조회 경로는 contract_notes에 유지한다. 전체 describe API와 검증기는 변경하지 않으며 별도 축약 검증기를 만들지 않는다. Isolated 진입은 기존 실제 adapter 확인을 먼저 수행하고 준비된 것으로 표시하지 않는다. Agent는 반환 계약이 충분하면 전체 describe를 선행 조회하지 않는다.
+
+완료 응답의 verification은 기존 완료 기록에서 필수 Gate의 최신 결과·원래 실행 명령/종료값/시간·실제 증거·저장 실행 건수·stderr 원문을 제시한다. 별도 상태/보고서 파일을 쓰거나 검사를 추가 실행하지 않는다. stdout이 요약에서 빠지면 알려진 경고가 검출되지 않아도 original_output_required=true로 원문 확인을 요구한다. stderr는 그대로 읽고 실패·알 수 없는/누락 근거·추가 프로젝트 정책·의미 불확실성에는 기존 원문/상세 확인을 유지한다. available=true이고 모든 출력 정보가 전달된 경우 단순 반복을 위한 log tail은 요구하지 않는다. 경고 없음이나 테스트 케이스 수를 Gate 수에서 추정하지 않는다. 원래 query --work ID --history 및 증거는 보존한다.
+
+이 응답은 basis=recorded_completion이며 완료 당시 기록이다. 종료 Work 재조회에서 current_inputs_rechecked=false를 명시해 이후 변경에도 새 PASS라고 주장하지 않는다. 이미 수행한 완료 검증을 생략했다는 뜻은 아니다. 표현 정보 조회가 실패하거나 구형 기록에 세부 근거가 없으면 요약 불가/원문 필요로 표시하고 완료 상태를 바꾸거나 증거를 꾸미지 않는다. Isolated에서는 원본 통합이 실제 완료된 뒤 원본의 기록을 전달한다.
+
 `describe develop-enter`는 진입 계약을, 인자 없는 describe 또는 `describe develop-run`은 일반 실행 계약을 제공한다. 진입 stdin은 `{"objective":"실제 요청"}` 같은 객체이며 background/requirements/constraints도 선택 문자열이다. --context는 문장이 아니라 JSON 파일 경로다. profile.risks는 모든 위험 항목을 실제 boolean으로 판단해야 하며 누락값을 false로 채우지 않는다. completion.findings는 문자열이 아니라 비어 있지 않은 assessment/evidence 객체 배열이다. 잘못된 입력은 기존 검증으로 차단하되 허용 필드·누락 항목·정확한 형태를 공개 안내한다.
 
 `develop-enter`는 기존 진입/담당자/Work 생성과 필요한 대상 위치를 제공한다. 실제 사용자가 제공한 이름은 --assignee로 전달하면 누락 프로필 생성도 같은 호출에서 처리한다. Source Map의 현재 레코드 해시를 함께 반환해 CAS용 재조회/해시 추정을 줄인다. 이후 정상 개발의 상위 인터페이스는 `develop-run WORK_ID --stdin [--confirm HASH]`다. `describe`는 설치된 Core의 실제 공개 입력·출력·오류 계약을 JSON으로 제공한다. 일반 대상 프로젝트 Agent는 이 계약과 필요한 help를 사용하고 Core Python/테스트/설치 자원·제품 설계·협업 이력을 기본 컨텍스트로 읽지 않는다. 공개 정보로 해결되지 않는 실제 Core 결함이면 관련 구간 진단을 허용하되 설치 Core 임의 수정/필수 검증 우회는 금지한다. 본 제품 개발/결함 분석은 이 제한과 별개다.
