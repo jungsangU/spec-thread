@@ -104,19 +104,20 @@ class GovernanceTest(unittest.TestCase):
         sample.setUp()
         try:
             completion=sample.prepare()
+            session=ws.registry(sample.origin)['items'][sample.id]['agent_entry']['session']
             with patch('sdd_core.governance.stage',side_effect=RuntimeError('Workspace Core failure')):
-                blocked=run(sample.origin,sample.id,{'completion':completion})
+                blocked=run(sample.origin,sample.id,{'completion':completion,'session':session})
             self.assertEqual(blocked['error']['code'],'core_internal_error',blocked)
             private=Path(ws.registry(sample.origin)['items'][sample.id]['workspace'])
             self.assertFalse(work_item(private,sample.id)[1]['governance']['completion_requested'])
             self.assertEqual(work_item(sample.origin,sample.id)[1]['status'],'pending')
-            first=run(sample.origin,sample.id,{'completion':completion})
+            first=run(sample.origin,sample.id,{'completion':completion,'session':session})
             self.assertEqual(first['next_action'],'semantic_integration',first)
             self.assertEqual(work_item(sample.origin,sample.id)[1]['status'],'pending')
             entry=copy.deepcopy(ws.registry(sample.origin)['items'][sample.id]['agent_entry'])
             adapter={'agent':entry['agent'],'session':entry['session'],'scope':'candidate','checks':entry['checks'],
                      'evidence':['entry.md'],'execution':ws.registry(sample.origin)['items'][sample.id]['execution']}
-            second=run(sample.origin,sample.id,{'adapter':adapter,'integration':{'preview':content_hash(first['integration']['preview']),'findings':completion['findings']}})
+            second=run(sample.origin,sample.id,{'adapter':adapter,'session':session,'integration':{'preview':content_hash(first['integration']['preview']),'findings':completion['findings']}})
             self.assertEqual(second['status'],'completed',second)
             self.assertEqual(work_item(sample.origin,sample.id)[1]['status'],'completed')
             self.assertTrue(second['verification']['available'],second)
