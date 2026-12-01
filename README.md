@@ -7,8 +7,8 @@
 공식 **GitHub Spec Kit**와 함께 사용하는 개발 하네스.<br>
 **Codex · Claude Code**의 개발 흐름에 기능 추적과 검증 기준을 연결합니다.
 
-![Core 0.8.0](https://img.shields.io/badge/Core-0.8.0-b75d43?style=flat-square)
-![Design 2.2](https://img.shields.io/badge/Design-2.2-7b7265?style=flat-square)
+![Core 0.9.0](https://img.shields.io/badge/Core-0.9.0-b75d43?style=flat-square)
+![Design 3.0](https://img.shields.io/badge/Design-3.0-7b7265?style=flat-square)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3f6b59?style=flat-square)
 ![Spec Kit 1.4.0](https://img.shields.io/badge/Spec_Kit-1.4.0-63598a?style=flat-square)
 
@@ -26,6 +26,8 @@ SpecThread는 사용자 요청을 **Feature**, **Work Item**, **검증 근거**�
 
 | 기능 | 적용 방식 |
 | --- | --- |
+| **Core가 이어가는 거버넌스** | 의미 판단과 구현 결과를 전달하면 정책·필수 검사·현재 증거·상태를 내부에서 처리하고 실제 판단/승인 지점에서만 돌아옵니다. |
+| **공통 제품 관리** | 하나의 배포 진입점에서 Core·Monitor·Team·Sync 설치/업데이트·서버 시작/종료·상태를 관리합니다. 기존 독립 설치를 유지합니다. |
 | **위험도에 비례한 개발** | Lightweight·Standard·Strict로 필요한 절차를 선택하고, 기존 검사와 유효한 결과를 재사용합니다. [정책](docs/design/verification-profiles.md) |
 | **Discovery와 기능 확정** | 업무 흐름과 요구사항의 경계를 검토하고 READY / CONDITIONAL / BLOCKED로 판정합니다. |
 | **부분 분석 상태의 개발** | 대상 기능이 READY이고 미분석 영역과 핵심 의존성 위험 없음이 검증되면 개발을 허용합니다. |
@@ -40,8 +42,8 @@ SpecThread는 사용자 요청을 **Feature**, **Work Item**, **검증 근거**�
 | 구성 | 맡는 역할 |
 | --- | --- |
 | **GitHub Spec Kit** | 공식 명세 작성, 명확화, 기술 계획, 태스크 생성, 구현, 산출물 분석과 구현 대조 |
-| **SpecThread Skill** | 프로젝트 분석과 공식 명령 연결, 영향 판단, 적용 Gate 선정, 사용자 확인과 결과 보고 |
-| **Shared SDD Core** | UUID·참조·상태·버전 검사, Gate 정의와 결과의 대응, 실행 증거·입력 유효성 검증 |
+| **SpecThread Skill** | 프로젝트 분석·공식 의미 작업·설계/구현과 실제 영향/충분성 판단, 사용자 승인 요청·결과 전달 |
+| **Shared SDD Core** | 거버넌스 실행 제어권, 정책·승인 필요 여부·Gate 순서/실행·상태·현재 증거와 후속 결정 |
 | **사용자** | 요구사항과 변경 승인, 에이전트 선택·작업 분배, Core 설치·교체, Git 반영·원복 |
 
 ```mermaid
@@ -138,7 +140,7 @@ HTML은 저장소를 내려받아 브라우저에서 열 수 있습니다. 제�
 
 ## 현재 버전과 확인 범위
 
-**Core 0.8.0 · 설계 2.1 · Baseline schema_version 1**
+**Core 0.9.0 · 설계 2.1 · Baseline schema_version 1**
 
 설계2.0 당시 Core **134개 통과**, Monitor **28개 통과·Windows 전용1개 생략**, 문서 예시 **13개 통과** 기록을 보존합니다. 설계2.1의 실행 범위는 [현재 백로그](docs/design/OPEN-ISSUES.md)의2.1 절을 확인하세요. 실제 네이티브 인수 제한과 전체 추적은 [병렬 개발 검증](docs/validation/parallel-development-review.md)에 기록합니다. [설계 1.1 검증](docs/validation/risk-profiles-1.1-review.md)에는 공식 Spec Kit 1.4.0의 양쪽 설치·업데이트, 실제 0.4→0.5 변환과 동일 요청 Core 비교 실측을 담았습니다. Codex·Claude Code의 실제 공식 Skill 호출을 포함한 종단간 PoC·토큰 측정과 Windows 네이티브 검증은 [백로그](docs/design/OPEN-ISSUES.md)에서 추적합니다.
 

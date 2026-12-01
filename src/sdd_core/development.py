@@ -90,17 +90,22 @@ def query(root, *, feature=None, work=None, history=False, document=None, sectio
     return result
 
 
-def enter(root, agent, features, context=None, *, related=None, discovery=False):
+def enter(root, agent, features, context=None, *, related=None, discovery=False, assignee=None):
     from .analysis import develop_check
     from .cli import uuid7
     from .version_sync import require_project
-    from .work_items import developer_profile, update
+    from .work_items import developer_profile, set_developer_profile, update
     from . import workspaces
     require_project(root,agent,features)
     if workspaces.reference(root) is not None:raise ValueError('기존 Workspace에서 새 Work를 중첩 생성하지 않습니다. 원본과 명시적 Work ID를 사용하세요')
     workspaces.guard(root,'start')
+    current_developer=developer_profile(root)
+    if assignee is not None:
+        name=nonempty(assignee,'실제 담당자 이름')
+        if current_developer is not None and current_developer['name']!=name:raise ValueError('기존 담당자 변경은 developer-profile로 명시하세요')
+        if current_developer is None:set_developer_profile(root,str(uuid7()),name)
     if developer_profile(root) is None:
-        return {'status':'BLOCKED','next':'Register the explicitly supplied assignee name with developer-profile; never infer it.'}
+        return {'status':'BLOCKED','next_action':'assignee_input','required_input':['actual assignee name via --assignee'], 'next':'Ask the actual assignee name; never infer it.'}
     identifier=str(uuid7())
     if discovery:
         if features:raise ValueError('잠정 Discovery에는 확정 Feature를 지정하지 않습니다')
@@ -108,21 +113,21 @@ def enter(root, agent, features, context=None, *, related=None, discovery=False)
     else:
         develop_check(root,features)
         update(root,identifier,'pending',features,related=related,request_context=context)
-    result={'status':'pending','work_item':identifier,'mode':workspaces.config(root)['mode'],'next':'develop-prepare'}
+    result={'status':'pending','work_item':identifier,'mode':workspaces.config(root)['mode'],'next_action':'semantic_assessment','required_input':['preparation.profile']}
     if result['mode']=='isolated':
         row=workspaces.create(root,identifier)
-        result.update(root=row['workspace'],next='Verify same-session adapter and workspace enter before prepare')
+        result.update(root=row['workspace'],next_action='workspace_entry',required_input=['actual native adapter proof'])
     else:
         result['features']=[]
         for id in features:
             selected=query(root,feature=id)
             result['features'].append({'id':id,'name':selected['feature']['name'],
-                'artifacts':selected['artifacts'],'source_map':selected['source_map']})
+                'artifacts':selected['artifacts'],'source_map':selected['source_map'],'source_map_versions':selected['source_map_versions']})
     return result
 
 
 @metadata_transaction
-def prepare(root, identifier, plan, *, apply=False, confirm=None, delegated=False):
+def prepare(root, identifier, plan, *, apply=False, confirm=None, delegated=False, automatic=False, receipt=None):
     from . import verification
     from .gates import prepare_gate_plan,register_gates,require_gates,work_item
     from .work_items import update
@@ -163,16 +168,25 @@ def prepare(root, identifier, plan, *, apply=False, confirm=None, delegated=Fals
                   'policy':content_hash(read_document(root,'verification.yaml')),
                   'features':content_hash(read_document(root,'features.yaml'))}
         hash=content_hash(approval)
+        if automatic and not approval_required and confirm is None:apply=True
         if confirm is not None and confirm!=hash:raise ValueError('승인한 개발 준비 입력이 변경됐습니다')
         if apply and (confirm is not None or approval_required):raise ValueError('구체적 승인 경계는 --apply로 우회할 수 없습니다')
         result={'status':status,'work_item':identifier,'profile':preview['profile'],
                 'required_steps':preview['required_steps'],'gates':[{'id':gate['id'],'required_for':gate['required_for']} for gate in gate_preview['gates']],
                 'approval_required':approval_required,'approval_hash':hash,'blockers':blockers,
                 'next':'Resolve develop Gates' if blockers else 'Implement scoped tasks; record real procedures, then develop-finish'}
+        if approval_required:
+            result.update(scope=preview['scope'],risks=preview['risks'],reason=profile['reason'],
+                          gate_definitions=gate_preview['gates'],approval_reasons=preview['approval_reasons'])
         if delegated:
             from .office import active_role
             if confirm is None or not active_role(root,'ceo'):raise ValueError('현재 유효한 CEO 위임과 정확한 확인 해시가 필요합니다')
         if apply or confirm is not None:
+            if receipt:
+                doc=read_document(root,'work-items.yaml');row=next(row for row in doc['work_items'] if row['id']==identifier)
+                row.setdefault('governance',{})['preparation']={'signature':receipt,'profile':row['verification']['revisions'][-1]['hash'],'gates':row['gate_revisions'][-1]['hash']}
+                from .records import write_document
+                write_document(root,'work-items.yaml',doc)
             state['commit']=True;result['action']='applied';result.pop('approval_hash',None)
         else:result['action']='preview'
     return result

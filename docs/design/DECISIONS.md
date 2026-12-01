@@ -1,6 +1,6 @@
 # 설계 결정 기록
 
-현재 설계 2.2. 2026-11-21부터의 결정과 후속 변경 근거를 보존한다. 현재 상세 계약은 [주제별 원본](README.md), 구현·검증의 진행 상태는 [미결정 백로그](OPEN-ISSUES.md)에 연결한다.
+현재 설계 3.0. 2026-11-21부터의 결정과 후속 변경 근거를 보존한다. 현재 상세 계약은 [주제별 원본](README.md), 구현·검증의 진행 상태는 [미결정 백로그](OPEN-ISSUES.md)에 연결한다.
 
 | ID | 결정 | 결정 이유 |
 | --- | --- | --- |
@@ -182,3 +182,24 @@
 | ST-114 | 108 | 루틴 설명 최소화·중요 판단/승인/실패/완료 보존. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [conversation-flow.md](conversation-flow.md) |
 | ST-115 | 109 | 안정 지침/동적 입력 구분·제공자 기본 캐시만 활용. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [07-agent-runtime.md](07-agent-runtime.md) |
 | ST-116 | 110 | 실제 수치·미제공 구별·정확한 범위 귀속·로컬 전용 관측. 불필요 입력/반복을 줄이되 기존 승인·검증/책임을 유지한다 | [monitor.md](monitor.md) |
+
+## Core 중심 거버넌스 확정 결정
+
+사용자의 Core 중심 거버넌스 Delta 지시서111~122와 설계3.0 Major 선택이 근거다. 기존85~110의 실제 구현을 재사용하고 제어권/실행·설치 경계만 확장한다. 지시서 번호와 저장소 ST-ID는 별개이며 기존 ST-111~ST-116을 덮어쓰지 않는다.
+
+| ID | 지시서 | 결정·근거 | 원본 |
+| --- | --- | --- | --- |
+| ST-117 | 111 | 독립 조회/명령 배치·Core 내부 연속 실행 우선 | [conversation-flow.md](conversation-flow.md) |
+| ST-118 | 112 | Core의 Gate 순서·유효성/재실행 결정·무진전 실패 방지 | [06-verification.md](06-verification.md) |
+| ST-119 | 113 | 서브에이전트 기본 미사용·필요한 복잡 의미 분석만 제한적 활용 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-120 | 114 | 대용량 구간 중심 읽기·필요 전체/복구 예외 | [05-impact-analysis.md](05-impact-analysis.md) |
+| ST-121 | 115 | 사용자 주도 세션 선택·같은 Work/Workspace 재개·선택 복원 | [04-artifact-lifecycle.md](04-artifact-lifecycle.md) |
+| ST-122 | 116 | 상위 Core 연속 실행·입력/현재 사실 왕복 제거·요청 내 파싱 재사용 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-123 | 117 | 명시 cwd 우선·필요 경로/복구 예외·새 Wrapper 없음 | [conversation-flow.md](conversation-flow.md) |
+| ST-124 | 118 | 진전 기반 반복 방지·신뢰할 로컬 관측만 표시 | [monitor.md](monitor.md) |
+| ST-125 | 119 | 필수 공통만 상시 로딩·의미/예외 상세만 조건부 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-126 | 120 | Core 공개 Black Box 계약·실제 결함의 필요 내부 진단 예외 | [07-agent-runtime.md](07-agent-runtime.md) |
+| ST-127 | 121 | 기존 독립 설치 유지·공통 설치/관리/실행 진입점·프로젝트 내부 강제 설치 기각 | [installation.md](installation.md) |
+| ST-128 | 122 | 결정론적 거버넌스 실행 제어권은 Core·의미/실제 승인은 Agent/사용자 | [architecture.md](architecture.md) |
+
+122는 단순 CLI 배치보다 강한 상위 원칙이다. 사용자 제시 구조를 AI가 기존97/116/119/120과 대조해 실행 제어권 원칙으로 정리했고 사용자가 확정했다. 117/공통 예외는 과도한 제한이 오류/우회를 늘린다는 사용자 보완이다. 121은 AI의 기존 독립 구조+공통 진입점 추천, 사용자 프로젝트 내부 설치 대안 검토 후 최초 추천으로 확정한 경과를 보존한다. 나머지 항목의 AI 초기 추천 발언은 제공 자료에서 확인되지 않아 추정하지 않는다.

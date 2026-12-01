@@ -170,7 +170,7 @@ def require_gates(root, item, stage):
     return statuses
 
 
-def execute_gate(root, identifier, gate_id, review=None, *, force=False):
+def execute_gate(root, identifier, gate_id, review=None, *, force=False, avoid_unchanged_failure=False):
     validate(root)
     document, item = work_item(root, identifier, editable=True)
     revision = latest_revision(root, item)
@@ -186,6 +186,16 @@ def execute_gate(root, identifier, gate_id, review=None, *, force=False):
     bound = {**gate, 'revision': revision['hash']}
     if not force and review is None and history and current_result(root, history[-1], bound) == 'PASS':
         return {**history[-1], 'action': 'reuse', 'reused_from': {'work_item': identifier, 'gate': gate_id, 'run_index': len(history) - 1}}
+    if avoid_unchanged_failure and not force and review is None and history and history[-1].get('status')=='FAIL':
+        previous=history[-1]
+        try:
+            from .evidence import input_modes
+            unchanged=(previous.get('definition_hash')==content_hash(bound) and
+                       previous.get('inputs')==input_files(root,tracked_paths(gate)) and
+                       previous.get('input_modes')==input_modes(root,tracked_paths(gate)) and
+                       previous.get('environment_fingerprint')==environment_fingerprint(root,gate))
+        except (OSError,ValueError):unchanged=False
+        if unchanged:return {**previous,'action':'blocked_unchanged_failure'}
     # Equal explicit purpose + execution scope/input/evidence can share one actual result.
     def objective(value):
         return {key: value.get(key) for key in ('kind', 'command', 'method', 'targets', 'paths', 'evidence', 'evidence_requirement', 'official_step','test_level','test_reason','dependency_paths','environment_paths','environment_variables')} | {'purpose': value.get('purpose', value['id'])}

@@ -78,6 +78,16 @@ def merge_changes(before, ours, current, path=''):
 from contextlib import contextmanager
 from contextvars import ContextVar
 _staged = ContextVar('sdd_work_item_transaction', default=None)
+_read_cache = ContextVar('sdd_governance_request_reads', default=None)
+
+
+@contextmanager
+def read_scope():
+    # Parse unchanged bytes once per Core invocation. No persisted/frozen cache.
+    token=_read_cache.set({})
+    try:yield
+    finally:_read_cache.reset(token)
+
 
 
 @contextmanager
@@ -107,7 +117,14 @@ def read_document(root, name):
     if state is not None and state['root']==root.resolve() and name=='work-items.yaml':
         return Document(deepcopy(state['document']))
     path = project_path(root, f".specify/baseline/{name}")
-    return Document(mapping(yaml.load(path.read_text(encoding="utf-8"), Loader=BaselineLoader), name))
+    contents=path.read_bytes()
+    cache=_read_cache.get()
+    if cache is None:return Document(mapping(yaml.load(contents.decode('utf-8'),Loader=BaselineLoader),name))
+    key=(str(root.resolve()),name)
+    cached=cache.get(key)
+    if cached is None or cached[0]!=contents:
+        cached=(contents,mapping(yaml.load(contents.decode('utf-8'),Loader=BaselineLoader),name));cache[key]=cached
+    return Document(deepcopy(cached[1]))
 
 
 @metadata_transaction

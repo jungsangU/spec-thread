@@ -31,6 +31,7 @@ def record(root, agent, event):
     # keeps the link available after the original command leaves the 256-event tail.
     from .events import observed_gate_work, token_usage
     event = dict(event)
+    counts={key:0 for key in ("read_calls","bash_calls","core_calls","user_turns","subagent_calls")}
     fresh_usage=token_usage(event,agent) is not None
     needs_work=observed_gate_work(event) is None
     needs_usage=token_usage(event,agent) is None
@@ -38,6 +39,10 @@ def record(root, agent, event):
     if isinstance(session,str):
         for _, previous in reversed(read(root)):
             if previous.get("agent")==agent and previous.get("session_id")==session:
+                if event.get("event_id") and event.get("event_id")==previous.get("event_id") and event.get("hook_event_name")==previous.get("hook_event_name"):return
+                for key in counts:
+                    value=previous.get("observed_counts",{}).get(key)
+                    if type(value) is int and 0<=value<10**12:counts[key]=value
                 from .telemetry import usage_intervals, scoped_usage
                 # Calculate before carrying an old Work link: a missing fresh scope is not proof.
                 event["usage_scopes"] = usage_intervals(event,previous,agent) if fresh_usage else scoped_usage(previous.get("usage_scopes"))
@@ -51,6 +56,14 @@ def record(root, agent, event):
                     event.update(usage_cumulative=True,usage_partial=previous.get('usage_partial') is True)
                     needs_usage=False
                 break
+    tool=event.get('tool_name','')
+    if event.get('hook_event_name')=='PostToolUse':
+        if tool=='Read':counts['read_calls']+=1
+        if tool in ('Bash','PowerShell','exec_command'):counts['bash_calls']+=1
+        if tool in ('Task','Agent','spawn_agent'):counts['subagent_calls']+=1
+        if event.get('core_call') is True:counts['core_calls']+=1
+    if event.get('hook_event_name')=='UserPromptSubmit':counts['user_turns']+=1
+    event['observed_counts']=counts
     event = {**event, "agent": agent, "observed_at": time.time()}
     identifier = f"{time.time_ns()}-{secrets.token_hex(6)}"
     pending = folder / f"{identifier}.tmp"

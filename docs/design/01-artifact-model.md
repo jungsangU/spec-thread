@@ -173,3 +173,7 @@ Default No Artifact를 적용한다. 기존 정보로 충분한 별도 영향/�
 Source Map의 영구 관리 단위는 Feature UUID ↔ 프로젝트 상대 **파일 경로**다. 함수/클래스/라인/호출 관계를 새 영구 구조로 확장하지 않는다. 기존 유효 부가정보는 보존한다. 관리 대상은 현재 유효한 관계이며 Work별 변경 내역을 이 파일에 누적하지 않는다. 같은 Feature·파일의 동일 관계는 중복 제거하고 다른 Feature가 공유하는 파일 관계는 각각 유지한다. 파일 이동·삭제·대체는 관련 레코드에서만 갱신하며 더 이상 유효하지 않은 활성 관계는 제거한다. 폐기 Feature의 기존 보존 정보는 [생명주기 계약](feature-lifecycle.md)에 따라 유지하되 현재 영향 계산에서는 제외한다. 현재 관계와 과거 참조 보존은 서로 다른 목적이다.
 
 `source-map --stdin`의 레코드 델타는 기존 해시를 확인하고 해당 Feature의 부가정보와 남아 있는 경로의 유효 부가정보를 보존한다. 경로별 상충 정보는 임의 덮어쓰기 대신 오류로 처리한다. 무변경 입력은 바이트·수정 시각을 유지한다. 필수 구조/참조·동시 저장 검사는 기존 Core 계약을 유지하고 의미적 적합성은 Agent가 판단한다. 정기 전체 재분석이나 Source Map 전용 Gate는 추가하지 않는다.
+
+## 연속 거버넌스의 현재 기록
+
+Baseline schema_version 1과 기존 Work 상태를 유지한다. Work Item의 선택 governance에는 현재 준비의 signature/profile/Gate 해시, completion_requested 및 명시 완료 evidence가 있을 수 있다. 준비/절차 요청의 안전한 중복 처리와 중단 후 현재 단계 복원용이며 별도 실행 이력 DB나 사용자 작성 파일이 아니다. 실제 의미 사실은 기존 request/development_context·findings, 수행은 verification.steps, 판정/증거는 gate_revisions/results에 남는다. 상태·UUID·승인·종료 이력의 기존 권위는 바뀌지 않는다. Core의 한 요청 안의 바이트 확인/파싱 재사용은 이 파일에 저장하지 않는다.

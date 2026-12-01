@@ -36,6 +36,13 @@ class SetupTest(unittest.TestCase):
     def run_setup(self, action='install', **kwargs):
         return setup(self.root, action, 'codex', yes=True, emit=lambda value: None, **kwargs)
 
+    def test_bootstrap_can_defer_completion_without_suppressing_stage_progress(self):
+        messages = []
+        result = setup(self.root, 'install', 'codex', yes=True, emit=messages.append, announce_completion=False)
+        self.assertEqual(result['status'], 'complete')
+        self.assertTrue(any('3/3' in message for message in messages))
+        self.assertFalse(any('완료했습니다' in message or '$sdd-init' in message for message in messages))
+
     def test_scaffold_preserves_project_identity(self):
         from sdd_core.records import read_document
 

@@ -4,7 +4,29 @@
 
 **설치는 `install`, 업데이트는 `update` 하나로 처리합니다.** Spec Kit 설치·프로젝트 연동, SpecThread Skill, 버전 동기화와 설치 검사를 내부에서 이어서 실행합니다. JSON 계획이나 승인 해시를 복사할 필요가 없습니다.
 
+Monitor를 함께 설치하거나 기존 Monitor를 업데이트하면 그 작업까지 끝난 뒤에 최종 완료와 프로젝트 분석 안내가 나옵니다. 알려진 구형 앱 실행기는 Windows 줄바꿈 등 형식 차이를 인식해 갱신하며, 실제 사용자 수정 파일은 덮어쓰지 않습니다.
+
 이 가이드는 앱 프로젝트에서 사용하는 SpecThread 설치에 해당합니다. [Team 협업 설치와 실행](../team/README.md)은 별도 명령으로 진행합니다.
+
+## 공통 관리 명령
+
+내려받은 배포본 경로를 지정하면 작업 폴더를 옮기지 않아도 됩니다. Windows는 `python -X utf8` 또는 배포본의 specthread.cmd를 사용합니다.
+
+```sh
+python3 /배포본/specthread install core --project /앱 --agent codex
+python3 /배포본/specthread update core --project /앱
+python3 /배포본/specthread install monitor --project /앱
+python3 /배포본/specthread start monitor --project /앱
+python3 /배포본/specthread stop monitor --project /앱
+python3 /배포본/specthread install team
+python3 /배포본/specthread start team
+python3 /배포본/specthread stop team
+python3 /배포본/specthread install sync
+python3 /배포본/specthread connect --project /앱 https://팀서버
+python3 /배포본/specthread status --project /앱
+```
+
+Team은 Core/Skill을 프로젝트에 설치하지 않아도 운영할 수 있습니다. 기존 데이터 위치는 `--data-dir`로 유지합니다. Core 업데이트에서 경로를 생략하면 기존 확인/입력 절차를 사용합니다. 서버는 기본 전경 실행이며 배경 실행은 `--background`를 붙입니다. Team의 최초 PM 설정은 전경에서 진행합니다. 종료 명령은 이 관리 명령으로 시작한 서버만 대상으로 삼습니다. 다른 터미널의 임의 프로세스를 추정 종료하지 않습니다. 제품별 실패는 해당 제품을 수정하며 다른 제품을 다시 설치하지 않습니다. 기존 아래 명령도 호환합니다. [전체 입력/운영 경계](design/installation.md)
 
 ## 시작 전에
 

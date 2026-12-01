@@ -1,6 +1,10 @@
 ## Gate execution and selective evidence
 
-Default develop-prepare already composes project + target Feature + extra Gates; do not run a second gates command. For an independent later Gate revision use `gates ID --stdin --compose`. PLAN has reason/basis and gates (empty allowed only when existing policy covers the scope). Without --compose a full explicit set is allowed, but mandatory policy definitions still cannot be omitted/changed. Use --apply for normal composition/additions. Changed/removed existing required checks need concrete approval before --confirm; consent cannot override current mandatory policy or completion invariants.
+Normal execution uses develop-run: send actual additional Gate definitions in preparation and actual reviews with its current review_token. Core composes policy, orders/runs checks, reuses valid PASS, blocks unchanged failures and applies stages. Never add gate-run/stage-check/gates calls around the normal run. Changed required checks return a concrete approval boundary; consent cannot override mandatory policy or completion invariants.
+
+### Compatibility and actual repair only
+
+The low-level commands below describe existing diagnostic contracts, not an Agent execution sequence. Legacy develop-prepare already composes project + target Feature + extra Gates. An independent Gate revision uses `gates ID --stdin --compose`. PLAN has reason/basis and gates (empty allowed only when existing policy covers the scope). Without --compose a full explicit set is allowed, but mandatory policy definitions still cannot be omitted/changed. --apply supports ordinary composition/additions; required definition changes need concrete approval before --confirm.
 
 Each resulting Gate needs id/rationale/targets/required/required_for/paths/evidence/evidence_requirement and kind=command with argv, or kind=review with method. required_for is develop/verify/complete; earlier prerequisites remain required later and completion requires every mandatory Gate. Inputs may be planned at definition time but must exist for execution; review reports must be real when PASS is submitted. Optional purpose names an explicit shared objective; official_step identifies an actual official review and adds its procedure obligation.
 

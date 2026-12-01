@@ -221,6 +221,14 @@ function renderSessionDetails(data) {
           ? session.usage_scopes.map(row => line(`${row.work} · ${row.phase || '단계 미확인'} · ${row.total?.toLocaleString() ?? '측정 불가'} tokens`))
           : [line("연속 사용량과 명시적 작업·단계 연결이 없어 측정 불가합니다. 세션 총량을 임의 배분하지 않습니다.")],
           "최대 8개 관측 범위 · 미연결/전환/수집 중단 구간 제외 · 전체 Work 누적과 다름"),
+        sectionBlock("실행 관측 · 모델 호출과 구분", [fieldGrid([
+          ["Read 완료 관측", session.execution_metrics?.read_calls?.toLocaleString() ?? "미수집"],
+          ["Bash·명령 완료 관측", session.execution_metrics?.bash_calls?.toLocaleString() ?? "미수집"],
+          ["Core CLI 관측", session.execution_metrics?.core_calls?.toLocaleString() ?? "미수집"],
+          ["사용자 턴 시작 관측", session.execution_metrics?.user_turns?.toLocaleString() ?? "미수집"],
+          ["서브에이전트 도구 완료 관측", session.execution_metrics?.subagent_calls?.toLocaleString() ?? "미수집"],
+          ["실제 모델 호출·평균 입력·압축", "측정 불가 · 연결 수치 미제공"]
+        ])], "명시 Hook 관측분이며 모델 호출·에이전트 전체 턴·프로젝트 생애 누적과 다릅니다."),
         sectionBlock("연결 작업과 검증", [...(linked.work ? [routeButton("연결된 Work Item 보기 →", "work-items", linked.work)] : [line("명시적으로 연결된 Work Item이 없습니다.")]), ...gates]),
         sectionBlock("최근 활동", [timeline], `${events.length}개 관측 · 최신순`),
         details("원본 식별 정보", `identity:${identity(session).key}`, contextLines(session, true).map(line))];
@@ -312,6 +320,11 @@ function renderWorkDetails(data) {
           ? [line("종료 상태입니다. 아래 Gate에서 종료 당시 증거를 확인할 수 있습니다.")]
           : checks.length ? checks.map(({ id, status }) => line(`${id} · ${status}`))
           : [line(work.gate_issue || "현재 기록에서 우선 확인할 Gate를 식별하지 못했습니다.")]),
+        sectionBlock("Core 진행 기록", (data.activity.governance_events || []).filter(row => row.work === work.id).slice(-6).reverse().map(row => {
+          const actions={semantic_assessment:"요구·위험 판단",semantic_verification_policy:"검증 방법 판단",official_work:"공식 작업",semantic_review:"의미 검토",user_approval:"사용자 승인",workspace_entry:"작업 대상 확인",semantic_integration:"통합 영향 검토",repair:"원인 수정",report:"결과 보고",implementation_or_semantic_verification:"구현·의미 검증",gate_evaluation:"Gate 판단",gate_reuse:"기존 결과 재사용",gate_execute:"검사 수행",gate_review_recorded:"검토 결과 기록",gate_blocked_unchanged_failure:"동일 실패 재실행 차단"};
+          const states={action_required:"판단 필요",blocked:"진행 차단",completed:"완료",checking:"판정 시작 관측"};
+          return line(`${states[row.status] || row.status} · ${row.gate || actions[row.action] || '현재 결과 확인'}${row.gate ? ' · '+(actions[row.action] || '결과 확인') : ''}`);
+        }), "실제 Core 관측 이력 · 프로세스 생존이나 모델 호출로 추정하지 않음"),
         ...linked.map((session) => tint(routeButton(sessionTitle(session), "sessions", identity(session).key), session)),
         sectionBlock('요청과 실제 진행',[
           ...Object.entries(work.request_context || {}).map(([key,value])=>line(`${({background:'개발 배경',objective:'목적',requirements:'요구사항',constraints:'제약'})[key] || key} · ${value}`)),

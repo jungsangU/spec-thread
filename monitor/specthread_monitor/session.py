@@ -78,8 +78,11 @@ def record_event(root=None, agent=None):
             event['workspace']=workspace_ref['work_item']
         if raw["hook_event_name"] == "Notification":
             event["notification_type"] = raw.get("notification_type")
-        if raw["hook_event_name"] == "PreToolUse":
+        if raw["hook_event_name"] in ("PreToolUse","PostToolUse"):
             event["tool_name"] = raw.get("tool_name")
+        source_id=raw.get('hook_event_id') or raw.get('uuid')
+        if isinstance(source_id,str) and IDENTIFIER.fullmatch(source_id):event['event_id']=source_id
+        if raw['hook_event_name']=='PostToolUse' and observed_gate_work(raw):event['core_call']=True
         activity = observed_activity(workroot, raw)
         directory = observed_directory(workroot, raw)
         if activity:

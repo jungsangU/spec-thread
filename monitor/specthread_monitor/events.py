@@ -19,7 +19,9 @@ WORK_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 PYTHON_EXEC = r"(?:[\"'][^\"'\r\n]*[/\\]python(?:3(?:\.\d+)?)?(?:\.exe)?[\"']|(?:[^\s\"']*[/\\])?python(?:3(?:\.\d+)?)?(?:\.exe)?|py(?:\s+-3)?)"
 CORE_PREFIX = (r"^\s*" + PYTHON_EXEC + r"\s+(?:(?:-I|-X\s+utf8)\s+)*" +
                r"(?:[\"'][^\"'\r\n]*[/\\]\.specify[/\\]sdd-core[\"']|[\"']?\.specify[/\\]sdd-core[\"']?|[^\s\"']*[/\\]\.specify[/\\]sdd-core)\s+")
-GATE_COMMAND = re.compile(CORE_PREFIX + r"(stage-check|gates|gate-run|gate-refresh|transition|complete|status|develop-prepare|develop-finish)\s+([\da-f-]{36})(?=\s|$)")
+# The public Core's global --root belongs before its command. Preserve quoted paths.
+CORE_PREFIX += r"(?:--root\s+(?:\"[^\"\r\n]+\"|'[^'\r\n]+'|[^\s]+)\s+)?"
+GATE_COMMAND = re.compile(CORE_PREFIX + r"(stage-check|gates|gate-run|gate-refresh|transition|complete|status|develop-prepare|develop-finish|develop-run)\s+([\da-f-]{36})(?=\s|$)")
 
 GATE_STAGES = {"develop", "verify", "complete"}
 
@@ -320,6 +322,7 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
     contexts = {}
     errors = []
     usage_seen=set()
+    governance_events=[]
     def observe_usage(agent,identifier,raw,identity):
         if not isinstance(identifier,str) or not IDENTIFIER.fullmatch(identifier):return
         usage=token_usage(raw,agent)
@@ -380,6 +383,9 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
                 continue
     current = time.time()
     for identity, raw in project_rows:
+        core=raw.get('core_event')
+        if isinstance(core,dict) and isinstance(core.get('work'),str) and WORK_ID.fullmatch(core['work']):
+            governance_events.append({k:v for k,v in core.items() if k in ('work','status','action','gate','phase') and isinstance(v,str) and len(v)<=100})
         agent = raw["agent"]
         observe_usage(agent,raw.get("session_id"),raw,identity)
         session, kind, paths = hook_event(root, raw, agent)
@@ -398,6 +404,10 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
         from .telemetry import scoped_usage
         scopes=scoped_usage(raw.get('usage_scopes'))
         if scopes:context['usage_scopes']=scopes
+        counts=raw.get('observed_counts')
+        if isinstance(counts,dict):
+            context['execution_metrics']={k:v for k,v in counts.items() if k in ('read_calls','bash_calls','core_calls','user_turns','subagent_calls') and type(v) is int and 0<=v<=10**12}
+            context['execution_metrics'].update(model_calls=None,average_input_context=None,compactions=None)
         workspace=raw.get('workspace')
         if isinstance(workspace,str) and WORK_ID.fullmatch(workspace):
             context['workspace']=workspace;event['workspace']=workspace
@@ -424,5 +434,5 @@ def collect(root, sources, project_rows=(), *, idle_seconds=900, project_configu
         session.update(contexts.get((session["agent"], session["session"]), {}))
         session["state"] = state
         session["gate_work"] = gate_work.get((session["agent"], session["session"]))
-    return {"events": list(events), "sessions": recent,
+    return {"events": list(events), "sessions": recent, "governance_events":governance_events[-100:],
             "errors": errors, "configured": bool(sources) or project_configured or bool(project_rows)}

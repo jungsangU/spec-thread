@@ -227,13 +227,16 @@ def main(argv=None):
     enter_command=commands.add_parser('develop-enter',help='Preflight, assignee check, start and scoped current context')
     enter_command.add_argument('features',nargs='*');enter_command.add_argument('--agent',required=True,choices=['codex','claude'])
     enter_command.add_argument('--context',type=Path);enter_command.add_argument('--related',action='append',default=[])
-    enter_command.add_argument('--discovery',action='store_true')
+    enter_command.add_argument('--discovery',action='store_true');enter_command.add_argument('--assignee',help='Actual supplied name; Core creates a missing developer profile')
     for name in ('develop-prepare','develop-finish'):
         command=commands.add_parser(name);command.add_argument('id');command.add_argument('plan',type=Path,nargs='?')
         if name=='develop-prepare':
             command.add_argument('--apply',action='store_true');command.add_argument('--confirm');command.add_argument('--ceo-confirm')
+    commands.add_parser('describe',help='Public governance input/result/error contract; no internal source inspection')
+    run_command=commands.add_parser('develop-run',help='Continue deterministic governance; yield only for agent/user work')
+    run_command.add_argument('id');run_command.add_argument('plan',type=Path,nargs='?');run_command.add_argument('--confirm')
     input_commands = {name: 'plan' for name in ('discovery-gate','complete','version-sync','analysis-record','feature-register',
-        'feature-retire','scope-expand','gates','reconcile','verification-policy','profile','procedure','baseline-write','source-map')}
+        'feature-retire','scope-expand','gates','reconcile','verification-policy','profile','procedure','baseline-write','source-map','develop-run')}
     input_commands.update(start='context', **{'develop-enter':'context','develop-prepare':'plan','develop-finish':'plan'}, **{'gate-run':'review', 'workspace':'plan'})
     for name in input_commands:
         commands.choices[name].add_argument('--stdin', action='store_true', help='Read one bounded UTF-8 JSON object; no input file')
@@ -261,6 +264,9 @@ def main(argv=None):
         if args.command in ('session','query','develop-enter','develop-prepare','develop-finish'):
             from . import development
             # Recovery below still precedes state-changing operations.
+        if args.command=='describe':
+            from .governance import describe
+            print(json.dumps(describe(),ensure_ascii=False));return 0
         if args.command == "team-snapshot":
             from .team_snapshot import snapshot
             print(json.dumps(snapshot(root), ensure_ascii=False))
@@ -269,13 +275,17 @@ def main(argv=None):
             if (workspaces.runtime_path(root)/'transaction.json').exists() and not(args.command=='workspace' and args.action=='recover'):
                 workspaces.recover(root)
             if (workspaces.runtime_path(root)/'workspaces.json').exists():workspaces.prune_dead_workers(root)
+        if args.command=='develop-run':
+            from .governance import run
+            result=run(root,args.id,args.plan,confirm=args.confirm)
+            print(json.dumps(result,ensure_ascii=False));return 2 if result['status']=='blocked' else 0
         if args.command=='session':
             print(json.dumps(development.session(root,args.agent),ensure_ascii=False));return 0
         if args.command=='query':
             require_project(root)
             print(json.dumps(development.query(root,feature=args.feature,work=args.work,history=args.history,document=args.document,section=args.section),ensure_ascii=False));return 0
         if args.command=='develop-enter':
-            result=development.enter(root,args.agent,args.features,args.context,related=args.related,discovery=args.discovery)
+            result=development.enter(root,args.agent,args.features,args.context,related=args.related,discovery=args.discovery,assignee=args.assignee)
             print(json.dumps(result,ensure_ascii=False));return 2 if result['status']=='BLOCKED' else 0
         if args.command=='develop-prepare':
             confirmed=args.ceo_confirm or args.confirm

@@ -73,7 +73,7 @@ run=json.loads(cli('gate-run',wi,'project-tests',expect=2)[0]);assert run['statu
 assert document('work-items.yaml')['work_items'][0]['status']=='in_progress';record('changed input invalidates PASS; test failure preserves in_progress')
 write('app.py','value = 1\n');assert json.loads(cli('gate-run',wi,'project-tests')[0])['status']=='PASS'
 cli('stage-check',wi,'complete')
-completion=code('SpecThread-설계와-실행-가이드.md')[0];completion['actual_features']=[feature];completion['evidence']=[{'ref':'test-results.txt'}]
+completion=code('SpecThread-설계와-실행-가이드.md')[0]['completion'];completion['actual_features']=[feature];completion['evidence']=[{'ref':'test-results.txt'}]
 cli('complete',wi,plan('complete.json',completion));assert document('work-items.yaml')['work_items'][0]['status']=='completed'
 cli('transition',wi,'in_progress',expect=1);record('documented completion plan records completed; reopening blocked')
 # Independently calculate persisted hashes using the formulas in the design, without importing Core internals.

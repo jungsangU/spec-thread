@@ -207,6 +207,19 @@ def main():
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, 'reconfigure'):
             stream.reconfigure(encoding='utf-8',errors='backslashreplace')
+    if sys.version_info < (3, 11):
+        for name in ('python', 'python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11'):
+            candidate = shutil.which(name)
+            if candidate and os.path.realpath(candidate)!=os.path.realpath(sys.executable):
+                probe=subprocess.run([candidate,'-X','utf8','-c','import sys;sys.exit(sys.version_info < (3,11))'],capture_output=True)
+                if probe.returncode==0:
+                    return subprocess.call([candidate,'-X','utf8',str(Path(__file__).resolve()),*sys.argv[1:]],env={**os.environ,'PYTHONUTF8':'1','PYTHONIOENCODING':'utf-8'})
+        raise ValueError('Python 3.11 이상을 설치한 뒤 같은 명령을 다시 실행하세요.')
+    modern=(len(sys.argv)>2 and sys.argv[1] in ('install','update') and sys.argv[2] in ('core','monitor','team','sync')) or (len(sys.argv)>1 and sys.argv[1] in ('start','stop','status','connect','publish'))
+    if modern:
+        sys.path.insert(0,str(Path(__file__).resolve().parent/'src'))
+        from sdd_core.management import main as manage
+        return manage(Path(__file__).resolve().parent,sys.argv[1:])
     parser = argparse.ArgumentParser(description='SpecThread 신규 설치와 업데이트')
     parser.add_argument('command', choices=['install', 'update'])
     parser.add_argument('--project', type=Path)
@@ -220,14 +233,6 @@ def main():
     args = parser.parse_args()
     if args.monitor and args.command != 'install':
         parser.error('Monitor 추가는 specthread install --monitor로 실행하세요.')
-    if sys.version_info < (3, 11):
-        for name in ('python', 'python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11'):
-            candidate = shutil.which(name)
-            if candidate and os.path.realpath(candidate)!=os.path.realpath(sys.executable):
-                probe=subprocess.run([candidate,'-X','utf8','-c','import sys;sys.exit(sys.version_info < (3,11))'],capture_output=True)
-                if probe.returncode==0:
-                    return subprocess.call([candidate,'-X','utf8',str(Path(__file__).resolve()),*sys.argv[1:]],env={**os.environ,'PYTHONUTF8':'1','PYTHONIOENCODING':'utf-8'})
-        parser.error('Python 3.11 이상을 설치한 뒤 같은 명령을 다시 실행하세요.')
     source = Path(__file__).resolve().parent
     interactive = sys.stdin.isatty() and not args.yes
     if not 1 <= args.hook_timeout <= 30:
@@ -275,6 +280,7 @@ def main():
         install_monitor(source, target, cache, digest.hexdigest(), ssl_trust,
                         interactive=interactive, timeout=args.hook_timeout)
         remember_project(cache,target)
+        print('Monitor 설치·업데이트를 완료했습니다.', flush=True)
         return 0
     environment = (cache / ('runtime-' + digest.hexdigest()[:20])).resolve()
     python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
@@ -282,7 +288,7 @@ def main():
         print('전용 환경 준비 중입니다. 처음에는 패키지 다운로드로 시간이 걸릴 수 있습니다.', flush=True)
         ssl_trust = install_packages(environment, [str(source), str(sync), 'specify-cli==1.4.0'], ssl_trust, interactive=interactive)
         (environment / '.ready').write_text(digest.hexdigest())
-    argv = [str(python), '-I', '-X', 'utf8', '-m', 'sdd_core.setup', args.command, '--project', str(target), '--agent', agent]
+    argv = [str(python), '-I', '-X', 'utf8', '-m', 'sdd_core.setup', args.command, '--project', str(target), '--agent', agent, '--defer-completion']
     if args.yes:
         argv.append('--yes')
     if args.check:
@@ -319,9 +325,16 @@ def main():
                       and not monitor_launcher.is_symlink()
                       and b'SpecThread managed Monitor launcher' in monitor_launcher.read_bytes()[:150])
     if result == 0 and (args.monitor or update_monitor) and marker.is_file():
+        print('Monitor 설치·업데이트 진행 중입니다.', flush=True)
         install_monitor(source, target, cache, digest.hexdigest(), ssl_trust,
                         interactive=interactive, timeout=args.hook_timeout)
-    if result==0:remember_project(cache,target)
+    if result==0:
+        remember_project(cache,target)
+        skipped = args.command == 'update' and args.check and args.check.strip() == 'pass'
+        print(('설치·업데이트 완료 · 앱 검증 미실행.' if skipped else '완료했습니다.') + ' 사용하는 AI의 새 세션을 이 프로젝트에서 열어 주세요.', flush=True)
+        if skipped:
+            print('Core·Skill·Baseline 검사 완료. 앱 테스트·빌드 검사는 실행하지 않았습니다.', flush=True)
+        print(('Codex: $sdd-init' if agent == 'codex' else 'Claude Code: /sdd-init') + ' 으로 프로젝트 분석을 시작할 수 있습니다.', flush=True)
     return result
 
 
@@ -351,7 +364,14 @@ def app_launcher_is_managed(path):
         return True
     if not path.is_file():
         return False
-    data = path.read_bytes()
+    # Windows text writes and downloaded text may change line endings/BOM.
+    # Normalize only transport formatting; retain exact known launcher bodies.
+    try:
+        data = path.read_bytes().decode('utf-8-sig').replace('\r\n', '\n').encode('utf-8')
+    except UnicodeError:
+        return False
+    if data.startswith(b'#!/usr/bin/env python\n'):
+        data = b'#!/usr/bin/env python3\n' + data.split(b'\n', 1)[1]
     if not data.startswith(APP_LAUNCHER_HEADER):
         return False
     try:

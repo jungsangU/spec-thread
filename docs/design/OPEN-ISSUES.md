@@ -100,7 +100,7 @@ Monitor 주제 연결 후속 수정: 절대 Python/runner 경로·Windows/PowerS
 
 ## 설계 2.2 · 토큰 최적화 구현과 검증 경계
 
-사용자 지시서101~110은 확정 정책이며 ST-107~ST-116에 연결했다. 아래의 실행 미확인은 정책을 미결정으로 되돌리는 의미가 아니다. 현재 제품 구현은 Core 0.8.0·네이티브 Skill·기존 선택 설치 Monitor에 반영하며, 대상 demo/app을 자동 업데이트하지 않는다.
+사용자 지시서101~110은 확정 정책이며 ST-107~ST-116에 연결했다. 아래의 실행 미확인은 정책을 미결정으로 되돌리는 의미가 아니다. 이 절은 Core 0.8.0·네이티브 Skill·기존 선택 설치 Monitor에 반영한 당시 결과이며, 대상 demo/app을 자동 업데이트하지 않는다.
 
 | 지시서 인수 범위 | 구현·확인 근거 | 남은 실행 확인 |
 | --- | --- | --- |
@@ -125,3 +125,34 @@ Monitor 주제 연결 후속 수정: 절대 Python/runner 경로·Windows/PowerS
 최종 회귀 실행은 Core177개 중176통과·Windows 전용1생략, Monitor42개 중41통과·Windows 전용1생략, Team16개 모두 통과다. Markdown32개 링크/구조·문서 JSON 실행 예시·HTML 가이드 생성 대조·세 HTML 및 Monitor 상세의 브라우저 확인을 통과했다. 실제 wheel 설치/업데이트는 공식 Spec Kit1.4.0·양 에이전트 설치 구조에서 실행했으며 네이티브 모델 세션 행동 검증과 구분한다.
 
 Windows 업데이트 추가 점검: 배포 진입점의 -X utf8·UTF-8 환경/stdio 설정을 유지하고, 일반 Gate 자손 프로세스/출력과 통합 중 병렬 Work YAML 읽기를 명시 UTF-8로 보완했다. CP949 환경·한글/이모지 경로의 자식/손자 출력 및 병렬 이력 보존 회귀를 추가했고 Windows CI는 실제 설치 후 업데이트까지 검사한다. 구현 커밋 b600e0a의 Windows runner에서 CP949 환경·한글/이모지 프로젝트 경로의 실제 설치→업데이트→Monitor 실행 도움말 단계와 자식/손자 출력 회귀가 성공했다. [Windows 실행 근거](https://github.com/jungsangU/spec-thread/actions/runs/46463881703/job/142007147896). Windows Team/Sync 검사도 같은 실행에서 통과했다. 이는 Windows CLI·Hook/패키지 계약 확인이며 실제 사용자 Claude 모델 세션·공식 Skill 호출 PoC를 대신하지 않는다.
+
+
+## 설계 3.0 · Core 중심 거버넌스 구현과 검증 경계
+
+지시서111~122와 사용자 Major 선택을 ST-117~ST-128로 확정했다. Core 0.9.0에 반영했으며 과거2.2 절은 당시 검증 이력이다. 아래 환경별 미확인은 확정 정책/구현을 미결정으로 되돌리지 않는다. 제품 소스와 배포본을 검증했으며 사용자의 demo/app은 자동 업데이트하지 않았다.
+
+| 지시서 | 구현·검증 근거 | 남은 실행 확인/책임 경계 |
+| --- | --- | --- |
+| 111·116·122 | governance.py의 develop-run/describe, 기존 development/verification/gates/Work/Workspace 함수 직접 재사용. 현재 정책·Scope·승인·Gate 합성·절차 순서·상태·완료·Isolated 통합까지 연속 처리. test_governance가 실제 검사 실행·Direct 완료·동등 요청 무중복·예상 밖 Core 오류의 현재 상태 보존·Isolated 원본 조기 완료 차단을 검증 | 네이티브 Agent는 실제 의미/구현·사용자 승인·adapter/충돌 판단만 수행. 고정3회 호출 계약·모델 호출·새 오케스트레이터/상태 DB 없음. 실제 네이티브 전체 흐름은 ST-O1/ST-O7의 추가 인수 |
+| 112 | Gate 순서/현재성·동일 Work PASS 재사용·변경 입력 재검증·무변경 FAIL 재실행 차단·현 입력 review_token·Strict 승인 해시·정책 변경/Scope 확대 승인·핵심 UNKNOWN 선행 차단·실패/보류/재개 회귀. 기존 gate-run의 명시 진단 재실행은 호환 유지 | 의미 검증의 충분성은 Agent·기존 공식/프로젝트 검사 책임. Core가 의미 판단이나 사용자 동의를 추측하지 않음 |
+| 113·114 | 공통 Skill의 기본 서브에이전트 미사용, 독립 복잡 의미 작업의 제한 조건, 구간/배치 읽기·작은 전체/필요 전체·복구 예외 원문 대조. records.read_scope는 한 요청의 동일 바이트만 파싱 재사용; 외부 수정 즉시 반영·반환 객체 격리·요청 종료 폐기 실행 확인 | 네이티브 도구 선택/실제 읽기량/모델의 위임 행동 인수 미확인. Core 파싱 감소를 Agent 입력 감소로 간주하지 않음 |
+| 115·117 | 같은 명시 Work/Workspace 복원·suspended의 실제 resume·새 세션의 adapter 재증명과 missing-session 차단. Skill의 실제 cwd/workdir·불가 시 최초 cd/Workspace 전환/설치 내부/복구 예외. 공통 Sync connect의 실제 대상 cwd·인자 전달 회귀 | 새 세션 자동 생성/컨텍스트 DB 없음. 실제 Codex/Claude의 동일 세션 전체 전환과 자연 Hook은 기존 ST-O1/ST-O17 범위 |
+| 118 | 선택 Monitor의 실제 Hook Read/Bash/Core/사용자 턴/서브에이전트 관측·동일 event ID 중복 방지·다른 세션 분리. CoreObservation은 Work 진행 이력이며 가짜 Native Session을 만들지 않음. 실제 서버+Chrome에서 세션 관측/미제공 표시·Core Work 기록·모바일 표시 확인 | 모델 호출·Agent 전체 턴·평균 입력·compaction은 연결 근거가 없어 측정 불가. 도구/사용자 턴을 모델 호출로 변환하지 않음. 새 전송/수집 daemon·Team 로그/토큰 발행·Agent 강제 중단 없음 |
+| 119·120 | 최소 공통+상위 실행 Skill, 실제 경계의 조건부8개 참조, describe의 입력/결과/오류/재시도/승인 공개 계약. 기존 상세는 조건부 호환 진단 참조로 보존. 양쪽4개 Skill 검증·참조 링크·버전/해시 업데이트 확인 | 실제 미해결 Core 결함/제품 개발에서는 필요한 내부 진단 허용. 파일 접근 ACL·일반 설치 Core 수정·안전 Gate 완화 없음. 실제 네이티브 선택 로딩 행동은 미확인 |
+| 121 | management.py/root specthread가 기존 독립 설치기를 재사용. Core/Monitor/Team/Sync install/update, 소유 Monitor/Team start/stop/status, Sync connect/publish. Team 단독 무프로젝트·기존 app 확인·argv/UTF-8·무설치 status·정확 PID/생성시각 stop 테스트. 실제 Monitor 시작→인증 snapshot→status→소유 프로세스만 stop 실행 | 새 자동 다운로드/버전 조회/서버/상태 DB 없음. PID lease는 서버 소유권 파일이며 업무 상태 저장소가 아님. 새 공통 진입점의 실제 Windows·원격 Team 서버/Sync 네트워크 전체 조합은 미확인. Team 최초 PM 설정은 기존 대화형 시작 필요 |
+
+### 최종 실행 결과
+
+2026-12-01 로컬 전체 회귀: **Core197개 중196통과·Windows 전용1생략, Monitor45개 중44통과·Windows 전용1생략, Team16개 모두 통과**. CoreGovernance15개·공통관리5개·Monitor관측3개가 새 범위를 검증한다. 필수 Gate/증거·Reader/CEO·Direct/Isolated·기존 버전/발행 회귀를 포함한다. 공개 문서 JSON13개 실행 예시, Markdown32개 구조/링크·설계 버전, 가이드 생성 대조, HTML3개 실제 Chrome 검색/오류/가로 넘침, Monitor 상세 데스크톱/모바일 확인을 통과했다.
+
+실제0.9.0 wheel과 공식 Spec Kit1.4.0으로 Codex/Claude 두 설치 구조에서 신규 설치 및0.8.0→0.9.0 누적 업데이트를 실행했다. 상세 참조8개·version-check·기존 features.yaml 바이트 보존을 확인했다. 이는 실제 공식 도구/파일 설치 확인이며 Claude 모델 실행 PoC가 아니다. 기존0.8.0 Windows CI 결과를0.9.0의 Windows 통과로 전용하지 않는다. 현재 환경에 Claude 실행기와 Windows가 없어 새 버전 네이티브 실행은 미확인이다. Git/원격 CI/태그/Release는 이번 요청에서 실행하지 않았다.
+
+### 비교 가능한 변화와 미측정 효과
+
+기준 Team HEAD48dcfcd의 Core0.8.0과 현재 코드를 같은 격리 테스트 프로젝트의 Direct 개발 시나리오로 비교했다. 이전 `enter→prepare→gate-run→transition→procedure→finish` **6호출/응답1628바이트**, 현재 `enter→run→run` **3호출/902바이트**였다. 양쪽 모두 실제 command 실행2회·completed·필수 증거를 보존했다. 시나리오 단위 관측이지 모든 개발의 고정 왕복 횟수/검사 축소 계약이 아니다. 단일 실행의 전체 시간은 대표 성능 지표로 사용하지 않는다.
+
+배포 Skill entry bytes는 init21675→17663, develop18450→7202, sync14127→10115, mode9246→5234다. 선택 참조는6개18369바이트에서8개38073바이트로 늘었으며 기존 상세와 복잡 대화 규칙을 보존한 결과다. 참조를 전부 읽는 비용이 사라졌다는 의미가 아니며 필요한 경계에서만 로딩한다. 실제 동일 모델/추론/요청/세션/캐시 조건의 LLM 호출·입력 토큰·Read/Bash·compaction·개발 시간·구독 비용 전후 비교는 **미측정**이다. 새 benchmark/보고서 파일·관측용 Agent 호출은 제품에 추가하지 않았다.
+
+### 설치 호환·완료 안내 추가 보완
+
+구형/현재 앱 실행기의 LF/CRLF·UTF-8 BOM·알려진 python/python3 shebang 차이와 사용자 수정/잘못된 본문 보존을 검사했다. 신규 설치/기존 Monitor 업데이트의 최종 완료 순서, Core/Monitor 실패 시 전체 성공 안내 차단, Core 직접 호출의 안내 유예를 검증했다. 변경 영향에 한정해 setup/bootstrap/management/Windows publication 및 누적 version-sync **62개 중61통과·Windows 전용1생략**이며 전체 회귀는 반복하지 않았다. 실제 공식 Spec Kit1.4.0으로 임시 프로젝트 설치→업데이트의 유예 옵션 연결도 확인했다. 문서 구조/링크·가이드 HTML 생성 대조를 통과했다. 제보한 Windows 실행기 원문 및 해당 장비의 재설치 결과는 미확인이고 실제 demo/app은 수정하지 않았다.

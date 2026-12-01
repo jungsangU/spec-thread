@@ -136,7 +136,7 @@ def select_quality(root, saved, check, ask):
                                                             '--root', str(root), 'validate']}]
 
 
-def setup(root, action, agent, *, yes=False, check=None, ask=input, emit=print, development_mode=None):
+def setup(root, action, agent, *, yes=False, check=None, ask=input, emit=print, development_mode=None, announce_completion=True):
     if action != 'update' and check and check.strip() == 'pass':
         raise ValueError('--check pass는 update에서 사용할 수 있습니다.')
     root = root.resolve(strict=True)
@@ -273,10 +273,11 @@ def setup(root, action, agent, *, yes=False, check=None, ask=input, emit=print, 
     if action == 'update':
         from .work_items import migrate_developer_profile
         migrate_developer_profile(root)
-    emit(('설치·업데이트 완료 · 앱 검증 미실행.' if skip_quality else '완료했습니다.')+' 사용하는 AI의 새 세션을 이 프로젝트에서 열어 주세요.')
-    if skip_quality:
-        emit('Core·Skill·Baseline 검사 완료. 앱 테스트·빌드 검사는 실행하지 않았습니다.')
-    emit(('Codex: $sdd-init' if agent == 'codex' else 'Claude Code: /sdd-init') + ' 으로 프로젝트 분석을 시작할 수 있습니다.')
+    if announce_completion:
+        emit(('설치·업데이트 완료 · 앱 검증 미실행.' if skip_quality else '완료했습니다.')+' 사용하는 AI의 새 세션을 이 프로젝트에서 열어 주세요.')
+        if skip_quality:
+            emit('Core·Skill·Baseline 검사 완료. 앱 테스트·빌드 검사는 실행하지 않았습니다.')
+        emit(('Codex: $sdd-init' if agent == 'codex' else 'Claude Code: /sdd-init') + ' 으로 프로젝트 분석을 시작할 수 있습니다.')
     return {'status': 'complete', 'agent': agent, 'core_version': __version__,
             'spec_kit_version': SPEC_KIT, 'runner': RUNNER,'app_validation':app_validation}
 
@@ -289,9 +290,10 @@ def main(argv=None):
     parser.add_argument('--yes', action='store_true')
     parser.add_argument('--check')
     parser.add_argument('--mode',choices=['direct','isolated'])
+    parser.add_argument('--defer-completion', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
-        setup(args.project, args.command, args.agent, yes=args.yes, check=args.check,development_mode=args.mode)
+        setup(args.project, args.command, args.agent, yes=args.yes, check=args.check,development_mode=args.mode,announce_completion=not args.defer_completion)
     except (OSError, ValueError, KeyError, TypeError, EOFError, KeyboardInterrupt) as error:
         print(f'설치·업데이트를 완료하지 못했습니다: {error}\n실패 단계의 변경을 확인하세요. 자동 원복은 하지 않습니다.', file=sys.stderr)
         return 1

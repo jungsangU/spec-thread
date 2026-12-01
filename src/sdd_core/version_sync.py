@@ -76,6 +76,12 @@ LEGACY_HASHES['sdd-develop'].add('19265e3a3ceded0bf0446031b56ccac2c6e2a58ff22667
 LEGACY_HASHES['sdd-sync'].add('febe538bf3c95c1fe95ba2ce97ed6c5e007b0ecc7ce1b6047a04f687aad99600')
 LEGACY_HASHES['sdd-mode'].add('b4b6fa57b5df43570a21a026730e6e9e15f4d8372d2145faa8476c10b6374be2')
 
+# Exact managed Core 0.8.0 instructions.
+LEGACY_HASHES['sdd-init'].add('acb295aadf9d3363ba28d0e6e9375396317978dad9c3530d7e0f584cb532a598')
+LEGACY_HASHES['sdd-develop'].add('641e80b1e6ab144c036fbec99e95b64e29a444249397fe53f89d1693491d9e90')
+LEGACY_HASHES['sdd-sync'].add('940eaa559199a81666176e291dcbff059c0dd7404477b85e2458f69cae678bb2')
+LEGACY_HASHES['sdd-mode'].add('881aa4614bc18b53ef3f057797b22361b9c82988802a0d60fca96b5a90065016')
+
 MIGRATIONS = {
     "0.1.0": ("0.2.0", "path-only-source-map"),
     "0.2.0": ("0.3.0", "feature-lifecycle-and-gates"),
@@ -85,6 +91,7 @@ MIGRATIONS = {
     "0.5.1": ("0.6.0", "isolated-work-items-and-cooperative-concurrency"),
     "0.6.0": ("0.7.0", "fileless-integrated-development"),
     "0.7.0": ("0.8.0", "selective-skill-references"),
+    "0.8.0": ("0.9.0", "core-governance-control"),
 }
 
 

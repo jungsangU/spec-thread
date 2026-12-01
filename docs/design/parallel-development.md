@@ -1,6 +1,6 @@
 # 병렬 개발과 Core 동시성
 
-설계 2.2 · ST-44~ST-64 · Core 0.8.0. 본 문서는 Decision 18~38의 원본이다. [Work Item](04-artifact-lifecycle.md)·[Gate](06-verification.md)·[Git](08-git-integration.md)의 기존 정책을 유지하며, 이전의 Core 잠금·FIFO·작업 사본·반영 복구 제외 정책을 이 범위에서 대체한다. 구현 및 실제 에이전트 검증 상태는 [검증 보고서](../validation/parallel-development-review.md)를 따른다. 확정 설계와 미검증 지원 환경을 혼동하지 않는다.
+설계 3.0 · ST-44~ST-64 · Core 0.9.0. 본 문서는 Decision 18~38의 원본이다. [Work Item](04-artifact-lifecycle.md)·[Gate](06-verification.md)·[Git](08-git-integration.md)의 기존 정책을 유지하며, 이전의 Core 잠금·FIFO·작업 사본·반영 복구 제외 정책을 이 범위에서 대체한다. 구현 및 실제 에이전트 검증 상태는 [검증 보고서](../validation/parallel-development-review.md)를 따른다. 확정 설계와 미검증 지원 환경을 혼동하지 않는다.
 
 ## 모드와 책임
 
@@ -125,3 +125,9 @@ Monitor는 원본에서 실행하고 등록된 같은 프로젝트의 Workspace/
 ## Fileless 내부 통합
 
 Core 0.7은 동일 Work의 기존 진입/준비 정책과 직접 stdin 입력을 재사용한다. 원본 완료 전 latest source·의미/간접 영향·Gate·FIFO·저널 경계를 유지한다. publication 준비의 complete_work는 DTO를 내부 함수로 받아 운반 파일을 만들지 않는다. Snapshot/후보 매니페스트·resolutions·재검증 이관·실제 backup/journal은 복구 소비 데이터이므로 보존한다. 자동 사본 진입/권한 Fallback·최근 Work ID 추정·새 Agent는 추가하지 않는다.
+
+## 세션 변경과 Core 제어 경계
+
+동일 세션 원칙은 한 활성 네이티브 작업 대상 전환/실행 구간의 도구·명령·권한·Hook 정합성을 뜻한다. 사용자가 새 세션에서 같은 Work를 재개할 수 있으며 UUID·기존 Workspace/후보·유효 증거를 유지한다. 새 세션은 실제 식별자와 해당 경로의 진입 근거를 다시 확인한다. Core가 세션을 대신 생성하거나 옛 adapter proof를 새 세션 근거로 추정하지 않는다. 호스트 환경 ID가 없으면 develop-run의 실제 session/adapter 입력을 사용하고 미확인은 진입 경계로 반환한다.
+
+원본 develop-run은 등록된 현재 사본의 거버넌스를 내부 처리하고 실제 adapter/의미 통합만 반환한다. 후보 생성 후 활성 대상이 달라졌다면 실제 도구/권한 대상 확인이 다시 필요하다. FIFO·원본 최신성·양쪽 계약 검토·충돌 해결·현재 Gate/Evidence·반영 Journal·성공 원자 완료·실패 보존은 기존 계약을 따른다. Isolated에서 일반 Direct finish로 원본을 조기 완료하지 않는다.

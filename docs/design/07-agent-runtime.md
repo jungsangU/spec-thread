@@ -56,6 +56,41 @@ Core 0.5.1의 공통 sdd-develop 본문은 양쪽 네이티브 설치에 동일�
 
 Core 0.6.0은 네 Skill(sdd-init/develop/sync/mode)을 같은 공통 원문·대화 지침에서 배포한다. `$sdd-mode` 또는 `/sdd-mode`는 모드 조회·명시적 변경이다. 실제 같은 세션에서 절대 편집 경로·명령 cwd·권한·원본 변경 차단·자연 Hook 연결을 확인한 경우만 Isolated에 진입한다. Claude와 Codex 각각의 도구 차이 및 미확인 차단은 [병렬 개발](parallel-development.md)을 따른다. 공개 Skill 수 증가 외 공식 Spec Kit 명령은 변경하지 않는다.
 
+## Core 0.9.0 일반 실행·재개 인터페이스
+
+`develop-enter`는 기존 진입/담당자/Work 생성과 필요한 대상 위치를 제공한다. 실제 사용자가 제공한 이름은 --assignee로 전달하면 누락 프로필 생성도 같은 호출에서 처리한다. Source Map의 현재 레코드 해시를 함께 반환해 CAS용 재조회/해시 추정을 줄인다. 이후 정상 개발의 상위 인터페이스는 `develop-run WORK_ID --stdin [--confirm HASH]`다. `describe`는 설치된 Core의 실제 공개 입력·출력·오류 계약을 JSON으로 제공한다. 일반 대상 프로젝트 Agent는 이 계약과 필요한 help를 사용하고 Core Python/테스트/설치 자원·제품 설계·협업 이력을 기본 컨텍스트로 읽지 않는다. 공개 정보로 해결되지 않는 실제 Core 결함이면 관련 구간 진단을 허용하되 설치 Core 임의 수정/필수 검증 우회는 금지한다. 본 제품 개발/결함 분석은 이 제한과 별개다.
+
+| 입력 | 의미와 Core 처리 |
+| --- | --- |
+| preparation | 실제 profile 의미 판단과 선택 추가 Gate. Core가 현재 정책·최소 프로파일·승인 필요 여부·Gate 합성을 적용. 상세 규격은 describe/기존 프로파일 계약. Work가 알고 있는 추가 Gate의 targets/required/적용 단계와 필요한 기본 실행 Evidence는 Core가 채우며 의미 목적·실제 검사/입력/증거 충분성은 Agent가 제공 |
+| policy | 실제 프로젝트 검증 방법·basis의 기존 verification.yaml 규격. Core가 초기/추가 정책을 적용하고 변경/빈 공유 정책은 기존 승인 경계로 반환 |
+| procedures | 실제 수행/reused 공식 단계 결과. Core가 선행 관계 순서로 검증하고 동등한 최신 기록은 중복 누적하지 않음 |
+| reviews | Gate ID별 실제 reviewer/status/conclusion 및 반환된 review_token. 현재 정의/입력/환경이 바뀌면 이전 토큰을 거부하고 새 의미 검토 요청 |
+| completion | 실제 비어 있지 않은 findings, 선택 actual_features/development_context/evidence. Core는 안전한 현행 기록과 완료 의도만 유지하고 모든 필수 증거를 검사 |
+| source_changes | 기존 Source Map 레코드 CAS 델타. 전체 파일을 반복 전송하지 않음 |
+| scope | 실제 초기/추가 confirmed Feature UUID와 reason. 최초 Isolated Discovery는 기존 READY 연결, 확대는 기존 구체적 사용자 승인 후 새 범위 의미 재분류 |
+| adapter / integration | 실제 네이티브 경로·권한/Hook 근거와 기존 통합 preview/findings/resolutions. Core가 원본/사본·FIFO·검증·반영 경계를 유지 |
+| resume / session | 의도적 suspended를 재개할 때 true. 호스트 환경에 ID가 없으면 실제 네이티브 session 식별자를 제공하며 추정하지 않음 |
+
+Core는 미승인 상태면 승인 미리보기와 해시만 반환하고 기록/진행을 확정하지 않는다. 명확한 일반 정책은 내부 자동 경로로 적용하고, 현재 CEO 위임은 원래 허용 명령의 범위에서 정확한 현재 미리보기로 검사한다. 기존 Work의 정책 추가도 Core가 합성한다. 기존 필수 정의 변경은 구체적 승인, 분류 근거 변경은 실제 의미 재판단으로 반환한다. scope 확대·폐기·Sync·버전 승인 경계는 유지한다. 새 승인 절차/전용 Gate는 없다.
+
+| 결과 | Agent가 해야 할 실제 작업 |
+| --- | --- |
+| action_required / semantic_assessment·semantic_verification_policy | 요구·위험·중요 불확실성 또는 미확인 검증 방법의 실제 의미 판단 |
+| official_work / implementation_or_semantic_verification | 필수 공식 Skill 수행·범위 내 구현/실제 의미 검증. Core는 공식 의미 작업을 대체하지 않음 |
+| semantic_review | 반환한 현재 입력 토큰에 대응하는 실제 검토. 옛 결과를 새 코드 PASS로 재제출하지 않음 |
+| user_approval | 정확한 현재 미리보기에 대한 사용자 승인 요청·전달. 해시 계산/호스트 권한은 동의가 아님 |
+| workspace_entry / semantic_integration | 실제 도구/cwd/권한/Hook 대상 증명, 최신 원본·후보 양쪽의 계약/의미 충돌 검토 |
+| resume_decision / report_terminal_failure | 실제 재개 의도 확인 / 종료 실패와 새 관련 Work의 필요 보고 |
+| blocked / repair | error.code/reason과 해당 실행 원인을 수정. 무변경 재시도·안전 완화 금지 |
+| completed / report | 실제 결과·남은 제약 보고. Git/발행을 자동 연결하지 않음 |
+
+종료0은 완료 또는 실제 Agent 작업 대기,2는 실행/정책 차단이다. JSON 입력 자체의 형식 오류는 기존 파서의1/2 경로를 유지한다. `governance_blocked`, `verification_failed`, `unchanged_failure`, `core_internal_error`는 원인/해결 대상/변경 후 재시도 가능성을 제공하며 단순 다음 내부 CLI 목록을 반환하지 않는다. 인터페이스 계약으로 해결할 수 없는 실제 Core 결함은 필요한 범위의 내부 조회로 진단한다. 예상 밖의 내부 오류도 완료/failed로 꾸미지 않고 수정할 수 있는 현재 Work 상태와 이미 확인한 증거를 보존한다.
+
+한 호출 안에서 읽은 동일 Baseline 바이트의 YAML 파싱을 메모리에서 재사용한다. 매 읽기 실제 바이트를 다시 확인하므로 외부/동시 변경과 내부 쓰기가 갱신되며 요청 종료 후 폐기한다. 영속 캐시/상태 DB/분석 산출물은 없다. 메타데이터는 기존 짧은 잠금/CAS·단계별 원자 쓰기를 사용하고 테스트/승인/의미 판단 대기에는 잠금을 보유하지 않는다. 완료/failed는 재개하지 않는다. 중복 완료 요청은 동일 종료 결과를 보고하고 실제 절차/승인/검증 이력을 늘리지 않는다.
+
+기존 develop-prepare/finish·profile/gates/stage-check/transition 등의 아래 세부 계약은 호환/진단용이다. 정상 경로에서 Agent가 이 순서를 다시 연결하지 않는다.
+
 ## Core 0.7.0 직접 입력·선택 조회 계약
 
 설계 결정85~100의 실행 인터페이스다. Core는 결정론적 조회·정책·상태·증거를 처리하고 Agent는 요청/영향/위험/설계·검증 충분성을 판단한다. 의미 판단·필수 승인·공식 Skill 계약을 통합 명령이 대신하지 않는다.
@@ -109,7 +144,7 @@ Isolated는 develop-enter가 반환한 사본에서 동일 세션의 도구·권
 
 ## 선택적 Skill 로딩과 컨텍스트 복원
 
-Core 0.8.0의 네이티브 `sdd-develop/SKILL.md`는 공통 안전·기본 경로·위험도·승인·Gate 차단·참조 선택 조건을 유지한다. `references/isolated.md`는 Isolated에서만, official-steps는 선택/필수 공식 절차 수행 전, test-selection은 검사 선택 전, gates는 실행·정의·재검증 전, completion은 완료·보류·실패 처리 전, execution-reuse는 실행 환경/결과 재사용 전 읽는다. Lightweight에는 Standard/Strict 전용 의무를 선행 주입하지 않고 해당 프로파일·정책이 요구할 때 상세를 읽는다. 공통 참조를 무조건 전부 읽거나 이미 현재 문맥에 있는 내용을 반복 로딩하지 않는다. 기존에 로딩한 문맥을 제거할 수 있다고 보장하지 않는다. 명령 이름과 공식 Spec Kit 설치 Skill은 변경하지 않는다.
+Core 0.9.0의 네이티브 `sdd-develop/SKILL.md`는 공통 안전·기본 인터페이스·의미 판단/승인·범위·조건부 참조 기준만 유지한다. 결정론적 위험 규칙·Gate 순서·후속 CLI Glue는 Core가 담당하고 Agent는 필요한 describe 계약만 읽는다. `references/isolated.md`는 Isolated에서만, official-steps는 선택/필수 공식 절차 수행 전, test-selection은 검사 선택 전, gates는 실행·정의·재검증 전, completion은 완료·보류·실패 처리 전, execution-reuse는 실행 환경/결과 재사용 전 읽는다. Lightweight에는 Standard/Strict 전용 의무를 선행 주입하지 않고 해당 프로파일·정책이 요구할 때 상세를 읽는다. 공통 참조를 무조건 전부 읽거나 이미 현재 문맥에 있는 내용을 반복 로딩하지 않는다. 기존에 로딩한 문맥을 제거할 수 있다고 보장하지 않는다. 기존 공개 Skill 이름과 공식 Spec Kit 설치 Skill은 변경하지 않으며 develop-run/describe를 추가한다. legacy-governance/conversation 상세는 호환·실제 오류/복잡한 대화가 필요할 때만 읽는다.
 
 설치기는 두 에이전트 모두 SKILL.md와 필요한 references를 설치하고 표식의 해시로 검사한다. 업데이트는 같은 누적 동기화 경로로 참조 누락/변경을 반영하며 사용자 수정본·출처 불명 참조를 덮어쓰지 않는다. 패키지와 로컬 런타임 캐시 입력에 참조 파일을 포함한다. 무결성 검사는 선택적 **읽기**와 별개이며 설치된 상세 참조를 생략하지 않는다.
 

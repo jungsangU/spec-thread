@@ -1,4 +1,4 @@
-"""Local, read-only HTTP entry point. The Core never starts or calls this process."""
+"""Local, read-only HTTP entry point. Governance never starts it; explicit user product management may."""
 import argparse
 import hmac
 import json
