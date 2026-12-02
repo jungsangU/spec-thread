@@ -48,6 +48,7 @@ Core 중심 실행3.0의 책임은 [아키텍처](architecture.md), 일반 실�
 다음은 규칙의 별도 원본이 아닌 탐색·설명 자료다.
 
 - [제품 소개 HTML](SpecThread-설계-소개.html): 사용 장면과 그림, Spec Kit·SpecThread·사용자의 관계.
+- [내부 구성·실행 흐름도 HTML](SpecThread-실행-프로세스-탐색기.html): Spec Kit과 SpecThread의 역할, Native Skill·Shared Core 두 층, 번호로 연결한 실행 흐름. 구성요소를 클릭하면 기본 용어의 쉬운 설명·내부 명령·실제 별명 추가 사례를 확인할 수 있다.
 - [전체 기능 목록 HTML](SpecThread-전체-기능목록.html): 기능·적용 방식·소유·상태별 검색. 각 행에서 주제별 근거로 이동.
 - [실행 가이드](SpecThread-설계와-실행-가이드.md) · [HTML](SpecThread-설계와-실행-가이드.html): 사용 순서, 할 일 앱 사례와 완료 계획 예시.
 - [통합 상세 설계서 진입점](SpecThread-통합-상세-설계서.md): 기존 경로와 절 제목을 유지하는 주제별 상세 문서 안내.
