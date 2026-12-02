@@ -468,3 +468,48 @@ class SetupEncodingTest(unittest.TestCase):
             return original([sys.executable, '-c', 'import json; print(json.dumps({"value": "한글 \U0001f9f5"}, ensure_ascii=False))'], **options)
         with TemporaryDirectory() as root, patch.dict(os.environ, {'PYTHONIOENCODING': 'cp949', 'PYTHONUTF8': '0'}), patch('sdd_core.setup.subprocess.run', side_effect=run):
             self.assertEqual(official(Path(root), capture=True), {'value': '한글 \U0001f9f5'})
+
+
+class CheckCommandParsingTest(unittest.TestCase):
+    def test_windows_argv_roundtrip_preserves_paths_quotes_and_empty_arguments(self):
+        from sdd_core.setup import split_check_command
+        examples = [
+            ['python', r'tests\test_app.py'],
+            [r'C:\Program Files\Python\python.exe', '-m', 'pytest', r'tests\unit'],
+            ['python', '-c', 'print("한글 공백")', 'C:' + chr(92) + '한글 앱' + chr(92)],
+            ['python', 'a"b', '', 'end\\', 'two\\\\"quotes'],
+            ['python', r'\\server\share\test.py', '$literal', '&', '|'],
+        ]
+        for argv in examples:
+            with self.subTest(argv=argv):
+                self.assertEqual(split_check_command(subprocess.list2cmdline(argv), windows=True), argv)
+        self.assertEqual(split_check_command('python "tests folder"\\unit', windows=True), ['python', 'tests folder\\unit'])
+
+    def test_unclosed_windows_quote_is_rejected(self):
+        from sdd_core.setup import split_check_command
+        with self.assertRaisesRegex(ValueError, '큰따옴표'):
+            split_check_command('python "tests folder', windows=True)
+
+    def test_posix_quote_and_escape_behavior_is_unchanged(self):
+        from sdd_core.setup import split_check_command
+        self.assertEqual(split_check_command("python 'tests folder/test.py' test\\ file", windows=False),
+                         ['python', 'tests folder/test.py', 'test file'])
+
+    def test_both_check_input_routes_use_platform_parser_and_saved_argv_is_untouched(self):
+        from sdd_core.setup import select_quality, split_check_command
+        from sdd_core.records import read_document, write_document
+        with TemporaryDirectory() as directory:
+            root=Path(directory);(root/'.specify').mkdir();scaffold(root)
+            (root/'check.py').write_text('print("check")')
+            def windows(text):return split_check_command(text, windows=True)
+            with patch('sdd_core.setup.split_check_command', side_effect=windows) as parser:
+                command,_=select_quality(root,{},r'python tests\test_app.py',lambda _:self.fail('Must not prompt'))
+                self.assertEqual(command,['python',r'tests\test_app.py']);self.assertEqual(parser.call_count,1)
+                features=read_document(root,'features.yaml')
+                features['features']=[{'id':'01951d7f-b507-7200-8000-000000000001','status':'active'}]
+                write_document(root,'features.yaml',features)
+                command,_=select_quality(root,{},None,lambda _:r'python tests\unit')
+                self.assertEqual(command,['python',r'tests\unit']);self.assertEqual(parser.call_count,2)
+                saved=['python',r'tests\unit']
+                command,_=select_quality(root,{'check':saved},None,lambda _:self.fail('Saved argv must not prompt'))
+                self.assertEqual(command,saved);self.assertEqual(parser.call_count,2)

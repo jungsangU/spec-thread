@@ -115,7 +115,7 @@ Spec Kit 프로젝트 Skill 갱신, SpecThread Skill·실행 환경 연결, 기�
 
 ## 필요한 경우에만 쓰는 옵션
 
-일상 사용에는 위 두 명령이면 됩니다. 자동화나 경로를 미리 지정할 때는 같은 명령의 `--project`, `--agent`, `--check`, `--yes` 옵션을 사용할 수 있습니다. `--check`는 기존 프로젝트의 실제 검사 명령을 지정하는 옵션이며 내부 설치 명령이 아닙니다. `--yes`는 표시한 변경에 동의하는 자동화용 옵션입니다.
+일상 사용에는 위 두 명령이면 됩니다. 자동화나 경로를 미리 지정할 때는 같은 명령의 `--project`, `--agent`, `--check`, `--yes` 옵션을 사용할 수 있습니다. `--check`는 기존 프로젝트의 실제 검사 명령을 지정하는 옵션이며 내부 설치 명령이 아닙니다. Windows의 검사 명령 입력에서는 역슬래시 경로를 그대로 사용할 수 있으며, 공백이 있는 경로는 큰따옴표로 감쌉니다. 예: `python "tests folder\test_app.py"`. 이미 잘못 저장된 명령은 적용 확인에서 `c`를 선택해 다시 입력합니다. `--yes`는 표시한 변경에 동의하는 자동화용 옵션입니다.
 
 [설치 실행 계약](design/installation.md) · [Core 버전 정책](design/version-sync.md) · [공식 Spec Kit 설치](https://github.github.com/spec-kit/installation.html) · [공식 프로젝트 연동 업데이트](https://github.github.com/spec-kit/upgrade.html)
 

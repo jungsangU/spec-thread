@@ -100,10 +100,63 @@ def policy_quality(root, active):
     return [{'features':[],'paths':paths,'command':command} for command in commands]
 
 
+def split_check_command(text, *, windows=None):
+    """Split user check text into argv; never interpret it as shell code.
+
+    Windows uses double-quote/backslash rules compatible with list2cmdline.
+    POSIX retains its existing shlex contract. Saved argv needs no reparse.
+    """
+    if windows is None:
+        windows = os.name == 'nt'
+    if not windows:
+        return shlex.split(text)
+    result = []
+    index = 0
+    while index < len(text):
+        while index < len(text) and text[index] in ' \t':
+            index += 1
+        if index == len(text):
+            break
+        value = []
+        quoted = False
+        while index < len(text):
+            char = text[index]
+            if char in ' \t' and not quoted:
+                break
+            if char == chr(92):
+                start = index
+                while index < len(text) and text[index] == chr(92):
+                    index += 1
+                count = index - start
+                if index == len(text) or text[index] != '"':
+                    value.append(chr(92) * count)
+                    continue
+                value.append(chr(92) * (count // 2))
+                if count % 2:
+                    value.append('"')
+                    index += 1
+                    continue
+                char = '"'
+            if char == '"':
+                if quoted and index + 1 < len(text) and text[index + 1] == '"':
+                    value.append('"')
+                    index += 2
+                else:
+                    quoted = not quoted
+                    index += 1
+            else:
+                value.append(char)
+                index += 1
+        if quoted:
+            raise ValueError('검사 명령의 큰따옴표를 닫아 주세요. 공백이 있는 Windows 경로는 큰따옴표로 감싸세요.')
+        result.append(''.join(value))
+    return result
+
+
 def select_quality(root, saved, check, ask):
     features = read_records(root, 'features.yaml', 'features')
     active = [row for row in features if row.get('status', 'active') == 'active']
-    command = shlex.split(check) if check else saved.get('check')
+    command = split_check_command(check) if check else saved.get('check')
     if not check and active:
         registered=policy_quality(root,active)
         if command:
@@ -121,7 +174,7 @@ def select_quality(root, saved, check, ask):
         if package.is_file() and json.loads(package.read_text(encoding='utf-8')).get('scripts', {}).get('test'):
             suggestion = 'npm test'
         answer = ask('기존 앱을 확인할 테스트·빌드 명령' + (f' [{suggestion}]' if suggestion else '') + ': ').strip()
-        command = shlex.split(answer or suggestion)
+        command = split_check_command(answer or suggestion)
         if not command:
             raise ValueError('활성 Feature가 있는 업데이트에는 실제 프로젝트 검사 명령이 필요합니다')
     if command:

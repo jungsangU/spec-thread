@@ -82,3 +82,16 @@ class WindowsPublicationTest(unittest.TestCase):
             cmd=root/'specthread.cmd';cmd.write_bytes(data)
             result=subprocess.run([str(cmd),'publish','-m','한글 공백'],capture_output=True,encoding='utf-8',timeout=10)
             self.assertEqual(result.returncode,0,result.stderr);self.assertEqual(json.loads(result.stdout),[['publish','-m','한글 공백'],'1'])
+
+
+class WindowsCheckCommandTest(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt', 'Requires native Windows command-line execution')
+    def test_parser_matches_native_python_argument_transport(self):
+        from sdd_core.setup import split_check_command
+        payload = [r'tests\unit', '한글 폴더', 'a"b', '', 'trailing' + chr(92)]
+        argv = [sys.executable, '-c', 'import json,sys; print(json.dumps(sys.argv[1:],ensure_ascii=True))', *payload]
+        command = subprocess.list2cmdline(argv)
+        self.assertEqual(split_check_command(command, windows=True), argv)
+        native = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=10)
+        self.assertEqual(native.returncode, 0, native.stderr)
+        self.assertEqual(json.loads(native.stdout), payload)
