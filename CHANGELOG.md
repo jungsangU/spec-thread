@@ -34,7 +34,7 @@
 
 - SpecThread Team과 Sync의 독립 설치, Single Publisher 수동 발행, Publication 복원 및 협업 흐름을 추가했다.
 - Core는 선택 개발자 프로필, 프로젝트 영구 UUID, Work Item 시각과 개발 맥락을 기록하고 공식 발행용 읽기 경로를 제공한다. 기존 Gate와 완료 조건을 유지한다.
-- 발행 범위는 사용자 후속 결정에 따라 필수 구조화 정보로 한정했다. 적용 범위와 인수 결과는 [Team 검증 보고서](docs/validation/team-review.md)에 정리했다.
+- 발행 범위는 사용자 후속 결정에 따라 필수 구조화 정보로 한정했다. 적용 범위와 인수 결과는 [Team 검증 보고서](tests/reports/team-review.md)에 정리했다.
 
 ## 3.0
 
@@ -67,7 +67,7 @@
 - 사용자 Major 선택. Decision 18~38: Direct/Isolated, 동일 세션 사본 개발과 로컬 FIFO 순차 통합을 확정했다.
 - Core의 짧은 Metadata 잠금·레코드 CAS, 별도 Integration/Snapshot-Publish 잠금, 실제 Snapshot·3방향 병합·제한적 충돌 처리·저널 복구를 추가했다.
 - 기존 프로파일·동일 Work 검증 재사용·필수 Gate·수동 Git·공식 Spec Kit 원형을 유지한다. 설치 모드·업데이트 차단·등록 사본 Monitor 관측을 연결한다.
-- Core 0.6.0은 독립 제품 버전이다. 실제 네이티브/Windows·외부 리소스 검증과 남은 구현 경계는 docs/validation/parallel-development-review.md에 구분한다.
+- Core 0.6.0은 독립 제품 버전이다. 실제 네이티브/Windows·외부 리소스 검증과 남은 구현 경계는 tests/reports/parallel-development-review.md에 구분한다.
 
 ## 1.2
 

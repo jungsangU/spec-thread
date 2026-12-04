@@ -63,13 +63,13 @@
 
 실행 확인 상태와 남은 과제는 [백로그](OPEN-ISSUES.md), 동일 샘플의 양쪽 에이전트 인수 기준은 [PoC 명세](acceptance.md)를 따른다. 사례에서 확인한 과거 실행을 최신 전체 흐름의 검증 완료로 해석하지 않는다.
 
-주제별 문서의 구현 재현성 확인과 문서 예시 실행 결과는 [검증 보고서](../validation/design-1.0-implementation-review.md)를 참고한다.
+주제별 문서의 구현 재현성 확인과 문서 예시 실행 결과는 [검증 보고서](../../tests/reports/design-1.0-implementation-review.md)를 참고한다.
 
 ## SpecThread 제품을 구현할 때
 
 [제품 구현 절차](implementation-standard.md)에 따라 구현·테스트 뒤 설계 원문과 다시 대조하고 누락을 보완한다. 대상 앱 개발 명령과 제품 저장소의 구현 작업을 혼동하지 않는다. 새 Core의 Sync·선택적 재검증 실행은 [정합화](reconciliation.md)와 [검증](06-verification.md)을 따른다.
 
-설치·업데이트는 배포 폴더의 `python3 specthread install` 또는 `python3 specthread update`로 진행한다. Core 세부 설치 명령은 내부에서 처리하며 실제 두 명령의 확인 결과는 [설치 검증](../validation/installation-two-command-review.md)에 기록한다.
+설치·업데이트는 배포 폴더의 `python3 specthread install` 또는 `python3 specthread update`로 진행한다. Core 세부 설치 명령은 내부에서 처리하며 실제 두 명령의 확인 결과는 [설치 검증](../../tests/reports/installation-two-command-review.md)에 기록한다.
 
 ## 질문과 단계 안내
 

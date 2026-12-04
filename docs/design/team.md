@@ -1,6 +1,6 @@
 # SpecThread Team 및 Sync 설계
 
-근거는 사용자 제공 통합 작업 지시서 1–32절과 Living Team Office 시안이다. 상세 아키텍처·API 계약·데이터 모델·상세 Evidence 원본은 11.2절에 대한 후속 결정에 따라 이번 발행 범위에서 제외한다. 실제 구현 및 인수 범위는 [Team 검증 보고서](../validation/team-review.md)를 따른다.
+근거는 사용자 제공 통합 작업 지시서 1–32절과 Living Team Office 시안이다. 상세 아키텍처·API 계약·데이터 모델·상세 Evidence 원본은 11.2절에 대한 후속 결정에 따라 이번 발행 범위에서 제외한다. 실제 구현 및 인수 범위는 [Team 검증 보고서](../../tests/reports/team-review.md)를 따른다.
 
 ## 제품 경계
 

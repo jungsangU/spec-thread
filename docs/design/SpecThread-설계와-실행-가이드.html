@@ -115,10 +115,10 @@ code { font-family: ui-monospace, monospace; font-size: .9em; }
 <p>검사 실패 시 현재 작업을 보존하고 원인을 수정해 다시 실행한다. 검사가 입력 파일을 변경해 Fingerprint가 달라지는 경우에도 완료 판정이 보류된다. 사용자가 통합한 내용에 추가 변경이 있으면 영향과 검증 입력을 다시 확인한다. 예를 들어 공유 API가 바뀌면 소비자의 계약 호환성을 기존 검사로 검증한다.</p>
 <h2 id="section-4">구현 범위와 후속 검증</h2>
 <p>실행 확인 상태와 남은 과제는 <a href="OPEN-ISSUES.md">백로그</a>, 동일 샘플의 양쪽 에이전트 인수 기준은 <a href="acceptance.md">PoC 명세</a>를 따른다. 사례에서 확인한 과거 실행을 최신 전체 흐름의 검증 완료로 해석하지 않는다.</p>
-<p>주제별 문서의 구현 재현성 확인과 문서 예시 실행 결과는 <a href="../validation/design-1.0-implementation-review.md">검증 보고서</a>를 참고한다.</p>
+<p>주제별 문서의 구현 재현성 확인과 문서 예시 실행 결과는 <a href="../../tests/reports/design-1.0-implementation-review.md">검증 보고서</a>를 참고한다.</p>
 <h2 id="section-5">SpecThread 제품을 구현할 때</h2>
 <p><a href="implementation-standard.md">제품 구현 절차</a>에 따라 구현·테스트 뒤 설계 원문과 다시 대조하고 누락을 보완한다. 대상 앱 개발 명령과 제품 저장소의 구현 작업을 혼동하지 않는다. 새 Core의 Sync·선택적 재검증 실행은 <a href="reconciliation.md">정합화</a>와 <a href="06-verification.md">검증</a>을 따른다.</p>
-<p>설치·업데이트는 배포 폴더의 <code>python3 specthread install</code> 또는 <code>python3 specthread update</code>로 진행한다. Core 세부 설치 명령은 내부에서 처리하며 실제 두 명령의 확인 결과는 <a href="../validation/installation-two-command-review.md">설치 검증</a>에 기록한다.</p>
+<p>설치·업데이트는 배포 폴더의 <code>python3 specthread install</code> 또는 <code>python3 specthread update</code>로 진행한다. Core 세부 설치 명령은 내부에서 처리하며 실제 두 명령의 확인 결과는 <a href="../../tests/reports/installation-two-command-review.md">설치 검증</a>에 기록한다.</p>
 <h2 id="section-6">질문과 단계 안내</h2>
 <p>init에서 필요한 질문 하나씩 답하고, 구체적인 다음 작업 제안에 “진행해”라고 답해 이어간다. 현재 단계·핵심 결과·다음 선택을 짧게 표시한다. 새로운 범위와 필수 승인은 별도로 확인하며 실제 준비 조건은 Core로 재검사한다. <a href="conversation-flow.md">대화·표시 계약</a></p>
 <h2 id="section-7">작업 중 실행 확인</h2>

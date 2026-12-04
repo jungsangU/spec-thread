@@ -61,21 +61,25 @@ Core 중심 실행3.0의 책임은 [아키텍처](architecture.md), 일반 실�
 3. 작업에 맞는 위 원본을 읽고 연결된 데이터·영향·검증 계약까지 확인한다. 전체 재구성이 필요하면 표의 원본 문서를 순서대로 모두 읽는다.
 4. 실행 예시는 가이드, 인수 조건은 PoC 문서를 확인한다. 개요·사례만 읽고 상세 계약을 추정하지 않는다.
 
+## 검증 기록 열람
+
+이 목차의 검증 보고서 링크는 사용자 참고용이다. 보고서·실측 결과·첨부 증거는 `tests/reports/`에 보존하며 설계 원본이 아니다. Codex·Claude Code는 사용자가 명시적으로 열람을 요청한 경우에만 읽는다. 시작·설계 탐색·오류 분석·컨텍스트 복원과 전체 내용 검색에서 자동으로 포함하지 않는다.
+
 ## 구현 재현성 검증
 
-설계 2.0의 Decision 18~38 구현·실제 실패 주입·미검증 네이티브 환경은 [병렬 개발 검증](../validation/parallel-development-review.md)에서 구분한다.
+설계 2.0의 Decision 18~38 구현·실제 실패 주입·미검증 네이티브 환경은 [병렬 개발 검증](../../tests/reports/parallel-development-review.md)에서 구분한다.
 
-설계 1.2의 정책 11~17 반영·실제 검증 범위와 미측정 지표는 [2차 효율화 검증](../validation/scoped-development-review.md)에 기록한다. 기존 1.1 기록은 당시 구현 근거로 유지한다.
+설계 1.2의 정책 11~17 반영·실제 검증 범위와 미측정 지표는 [2차 효율화 검증](../../tests/reports/scoped-development-review.md)에 기록한다. 기존 1.1 기록은 당시 구현 근거로 유지한다.
 
-설계 1.1의 D01~D10 구현·검증·비교와 미측정 범위는 [위험도 기반 검증 보고서](../validation/risk-profiles-1.1-review.md)를 따른다. 아래 설계 1.0 보고서는 당시의 보존·기존 구현 근거다.
+설계 1.1의 D01~D10 구현·검증·비교와 미측정 범위는 [위험도 기반 검증 보고서](../../tests/reports/risk-profiles-1.1-review.md)를 따른다. 아래 설계 1.0 보고서는 당시의 보존·기존 구현 근거다.
 
-[Core 0.5.0 구현·설계 재대조 결과](../validation/design-1.0-implementation-cycle.md)와 [문서 정리 당시 검토](../validation/design-1.0-implementation-review.md)에 정리 전후 보존 대조, 코드·테스트 대응, 문서 예시 실행과 미완료 범위를 기록한다. 정책 원본을 대체하지 않는 검증 보고서다. 구현 작업은 주제별 입력·출력·저장 필드·명령·Gate·실패 조건까지 읽어야 한다.
+[Core 0.5.0 구현·설계 재대조 결과](../../tests/reports/design-1.0-implementation-cycle.md)와 [문서 정리 당시 검토](../../tests/reports/design-1.0-implementation-review.md)에 정리 전후 보존 대조, 코드·테스트 대응, 문서 예시 실행과 미완료 범위를 기록한다. 정책 원본을 대체하지 않는 검증 보고서다. 구현 작업은 주제별 입력·출력·저장 필드·명령·Gate·실패 조건까지 읽어야 한다.
 
-실제 공식 Spec Kit 1.4.0을 사용한 두 명령 설치·업데이트 검증은 [설치 검증 보고서](../validation/installation-two-command-review.md)를 따른다.
+실제 공식 Spec Kit 1.4.0을 사용한 두 명령 설치·업데이트 검증은 [설치 검증 보고서](../../tests/reports/installation-two-command-review.md)를 따른다.
 
-공통 대화 지침의 설치·무결성 확인과 실제 대화 검증의 한계는 [대화 UX 검증](../validation/conversation-flow-review.md)에 기록한다.
+공통 대화 지침의 설치·무결성 확인과 실제 대화 검증의 한계는 [대화 UX 검증](../../tests/reports/conversation-flow-review.md)에 기록한다.
 
-읽기 전용 Core 처리의 복사 비용 절감은 [런타임](07-agent-runtime.md)의 현행 계약과 [측정·안전성 검증](../validation/read-copy-optimization-review.md)을 따른다.
+읽기 전용 Core 처리의 복사 비용 절감은 [런타임](07-agent-runtime.md)의 현행 계약과 [측정·안전성 검증](../../tests/reports/read-copy-optimization-review.md)을 따른다.
 
 ## 문서와 HTML 갱신
 

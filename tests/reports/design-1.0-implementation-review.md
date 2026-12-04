@@ -1,6 +1,6 @@
 # 설계 1.0 구현 재현성 검증
 
-검증일: 2026-11-23 · 대상: 주제별로 정리한 설계 1.0, Core 0.3.0. 이 문서는 검증 증거와 제한을 기록하며 새로운 설계 원본이나 정책을 만들지 않는다. [설계 목차](../design/README.md)
+검증일: 2026-11-23 · 대상: 주제별로 정리한 설계 1.0, Core 0.3.0. 이 문서는 검증 증거와 제한을 기록하며 새로운 설계 원본이나 정책을 만들지 않는다. [설계 목차](../../docs/design/README.md)
 
 이 보고서는 Core 0.3.0 구현 당시의 비교 기록이다. 이후 사용자 추가 요청의 구현·완료 판정은 [Core 0.4.0 반복 검증](design-1.0-implementation-cycle.md)을 따른다. 아래 미구현 표시는 당시 상태이며 현재 백로그와 구분한다.
 
@@ -8,7 +8,7 @@
 
 **문서 정리 전후의 주요 계약 보존, 현행 Core와의 대조, 문서 JSON 예시의 Core 실행은 통과했다.** 구현자가 추측해야 했던 직렬화·해시·CLI 결과·단계 조건을 해당 주제 원본에 보완했다. Core·Skill 구현 코드는 수정하지 않았다.
 
-**제품 전체를 독립적으로 재구현해 같은 결과를 낼 수 있다는 보증과 양쪽 AI의 실제 종단간 PoC는 완료로 판정하지 않는다.** Sync의 별도 Core 강제 바인딩, 검증 자동 최적화와 실제 공식 호출 확인은 [백로그](../design/OPEN-ISSUES.md)에 남아 있다. 이번 실행은 현행 Core의 계약 검증이다.
+**제품 전체를 독립적으로 재구현해 같은 결과를 낼 수 있다는 보증과 양쪽 AI의 실제 종단간 PoC는 완료로 판정하지 않는다.** Sync의 별도 Core 강제 바인딩, 검증 자동 최적화와 실제 공식 호출 확인은 [백로그](../../docs/design/OPEN-ISSUES.md)에 남아 있다. 이번 실행은 현행 Core의 계약 검증이다.
 
 ## 보존 대조
 
@@ -16,17 +16,17 @@
 
 | 확인 대상 | 정리 후 원본 | 확인 결과 |
 | --- | --- | --- |
-| 공식 Spec Kit 기능 대조·참조 URL | [공식 연동](../design/spec-kit-integration.md) | 대조 표 보존 |
-| Baseline YAML 예시·불변 UUID·범위 해석 | [데이터 모델](../design/01-artifact-model.md) | YAML 코드 블록 보존, 직렬화 상세 보완 |
-| 두 초기 분석 흐름·Discovery 표·분석 재개 | [Discovery](../design/03-analysis-standard.md) | Gate 표·흐름도 보존, 제출 객체와 차단 순서 보완 |
-| 개발 상태·범위 확대·실패·중단·재개 | [Work Item](../design/04-artifact-lifecycle.md) | 상태도와 필수 조건 통합, 실제 transition 명령의 제약 명시 |
-| Feature 보존·아카이브·참조 갱신 | [Feature 생명주기](../design/feature-lifecycle.md) | 기존 5단계 보존, 미리보기·적용·한계 보완 |
-| 영향 전파와 핵심 UNKNOWN·CONFLICT 차단 | [영향 분석](../design/05-impact-analysis.md) | 중요도·전파 중단·판정 조건 보존, critical 기본 처리 명시 |
-| Gate 집합·실행·증거·완료·Fingerprint | [검증](../design/06-verification.md) | 기존 상세 본문 보존, 결과 필드·해시·단계·판정 보완 |
-| 외부 변경 조사·계획·승인·적용·실패 | [수동 Sync](../design/reconciliation.md) | 확정 수동 정책과 구현·미결정 경계 보존 |
-| 버전 동기화·사용자 원복 | [버전 동기화](../design/version-sync.md) | 원본 변경 없음 |
-| P01~P12와 MVP 인수 기준 | [PoC](../design/acceptance.md) | 모든 시나리오 행 보존 |
-| 결정·미결정 ID와 고유 실행 사례 | [결정](../design/DECISIONS.md) · [백로그](../design/OPEN-ISSUES.md) · [가이드](../design/SpecThread-설계와-실행-가이드.md) | ID·이력·사례 보존 |
+| 공식 Spec Kit 기능 대조·참조 URL | [공식 연동](../../docs/design/spec-kit-integration.md) | 대조 표 보존 |
+| Baseline YAML 예시·불변 UUID·범위 해석 | [데이터 모델](../../docs/design/01-artifact-model.md) | YAML 코드 블록 보존, 직렬화 상세 보완 |
+| 두 초기 분석 흐름·Discovery 표·분석 재개 | [Discovery](../../docs/design/03-analysis-standard.md) | Gate 표·흐름도 보존, 제출 객체와 차단 순서 보완 |
+| 개발 상태·범위 확대·실패·중단·재개 | [Work Item](../../docs/design/04-artifact-lifecycle.md) | 상태도와 필수 조건 통합, 실제 transition 명령의 제약 명시 |
+| Feature 보존·아카이브·참조 갱신 | [Feature 생명주기](../../docs/design/feature-lifecycle.md) | 기존 5단계 보존, 미리보기·적용·한계 보완 |
+| 영향 전파와 핵심 UNKNOWN·CONFLICT 차단 | [영향 분석](../../docs/design/05-impact-analysis.md) | 중요도·전파 중단·판정 조건 보존, critical 기본 처리 명시 |
+| Gate 집합·실행·증거·완료·Fingerprint | [검증](../../docs/design/06-verification.md) | 기존 상세 본문 보존, 결과 필드·해시·단계·판정 보완 |
+| 외부 변경 조사·계획·승인·적용·실패 | [수동 Sync](../../docs/design/reconciliation.md) | 확정 수동 정책과 구현·미결정 경계 보존 |
+| 버전 동기화·사용자 원복 | [버전 동기화](../../docs/design/version-sync.md) | 원본 변경 없음 |
+| P01~P12와 MVP 인수 기준 | [PoC](../../docs/design/acceptance.md) | 모든 시나리오 행 보존 |
+| 결정·미결정 ID와 고유 실행 사례 | [결정](../../docs/design/DECISIONS.md) · [백로그](../../docs/design/OPEN-ISSUES.md) · [가이드](../../docs/design/SpecThread-설계와-실행-가이드.md) | ID·이력·사례 보존 |
 
 ## 코드·테스트 대응
 

@@ -52,6 +52,6 @@ Team 연계 변경은 [프로젝트 UUID·개발자 프로필·완료 기록](01
 
 [현재 확인 범위](OPEN-ISSUES.md).
 
-Team 작업 브랜치의 [Core·Skill 변경 및 인수 결과](../validation/team-review.md)와 [발행·협업 설계](team.md)를 함께 참조한다.
+Team 작업 브랜치의 [Core·Skill 변경 및 인수 결과](../../tests/reports/team-review.md)와 [발행·협업 설계](team.md)를 함께 참조한다.
 
 분석 깊이·종료·사실 재사용은 [영향 분석](05-impact-analysis.md), 테스트 수준·코드·변경분 정합성은 [검증](06-verification.md), 문서 쓰기 조건은 [산출물](01-artifact-model.md), 공식 선택 검토는 [Spec Kit 연동](spec-kit-integration.md)의 원본을 따른다.

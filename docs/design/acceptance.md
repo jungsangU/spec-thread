@@ -32,7 +32,7 @@ PoC에서 설계와 공식 동작이 다르면 재현 조건과 영향받는 결
 | P15 | 유효 검사와 STALE 검사 혼재, 이름 변경 단일/복수/삭제 | 유효 최신 PASS 유지·필요 검사만 실행, 승인된 단일 후보만 경로 갱신·변경 Gate 재실행, 원래 이력 보존 |
 | P16 | 0.3.0→0.4.0 업그레이드 | 확인한 기존 Skill만 승인 교체하고 기존 Baseline·UUID·완료 이력·앱 보존 |
 
-실제 결과와 설계 대응표는 [이번 반복 검증](../validation/design-1.0-implementation-cycle.md), 진행 상태 원본은 [백로그](OPEN-ISSUES.md)에 있다.
+실제 결과와 설계 대응표는 [이번 반복 검증](../../tests/reports/design-1.0-implementation-cycle.md), 진행 상태 원본은 [백로그](OPEN-ISSUES.md)에 있다.
 
 
 ## 위험도 기반 절차 인수 기준
@@ -60,7 +60,7 @@ PoC에서 설계와 공식 동작이 다르면 재현 조건과 영향받는 결
 
 ## 병렬 개발 인수
 
-Decision 18~38의 63개 필수 시나리오와 실제 통과/미확인 근거는 [병렬 개발 검증](../validation/parallel-development-review.md)에 추적한다. Core 단위·프로세스 실패 주입 통과만으로 실제 Codex/Claude 동일 세션 전체 흐름이나 Windows 지원 검증을 완료로 표시하지 않는다.
+Decision 18~38의 63개 필수 시나리오와 실제 통과/미확인 근거는 [병렬 개발 검증](../../tests/reports/parallel-development-review.md)에 추적한다. Core 단위·프로세스 실패 주입 통과만으로 실제 Codex/Claude 동일 세션 전체 흐름이나 Windows 지원 검증을 완료로 표시하지 않는다.
 
 ## Fileless·통합 실행 인수
 

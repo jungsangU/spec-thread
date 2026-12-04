@@ -1,6 +1,6 @@
 # 병렬 개발과 Core 동시성
 
-설계 3.0 · ST-44~ST-64 · Core 0.9.0. 본 문서는 Decision 18~38의 원본이다. [Work Item](04-artifact-lifecycle.md)·[Gate](06-verification.md)·[Git](08-git-integration.md)의 기존 정책을 유지하며, 이전의 Core 잠금·FIFO·작업 사본·반영 복구 제외 정책을 이 범위에서 대체한다. 구현 및 실제 에이전트 검증 상태는 [검증 보고서](../validation/parallel-development-review.md)를 따른다. 확정 설계와 미검증 지원 환경을 혼동하지 않는다.
+설계 3.0 · ST-44~ST-64 · Core 0.9.0. 본 문서는 Decision 18~38의 원본이다. [Work Item](04-artifact-lifecycle.md)·[Gate](06-verification.md)·[Git](08-git-integration.md)의 기존 정책을 유지하며, 이전의 Core 잠금·FIFO·작업 사본·반영 복구 제외 정책을 이 범위에서 대체한다. 구현 및 실제 에이전트 검증 상태는 [검증 보고서](../../tests/reports/parallel-development-review.md)를 따른다. 확정 설계와 미검증 지원 환경을 혼동하지 않는다.
 
 ## 모드와 책임
 

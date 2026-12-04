@@ -1,6 +1,6 @@
 # 설계 1.1 위험도 기반 개발·검증 구현 대조
 
-검증일: 2026-11-25. 설계 1.1은 사용자가 선택한 Minor이며 제품 구현은 Core 0.5.0이다. 설계 원본은 [검증 프로파일](../design/verification-profiles.md), 결정 근거는 [ST-33~ST-38](../design/DECISIONS.md)다. 기존 Monitor 작업은 보존했다. Commit·Push·태그·사용자 프로젝트 업데이트는 실행하지 않았다.
+검증일: 2026-11-25. 설계 1.1은 사용자가 선택한 Minor이며 제품 구현은 Core 0.5.0이다. 설계 원본은 [검증 프로파일](../../docs/design/verification-profiles.md), 결정 근거는 [ST-33~ST-38](../../docs/design/DECISIONS.md)다. 기존 Monitor 작업은 보존했다. Commit·Push·태그·사용자 프로젝트 업데이트는 실행하지 않았다.
 
 ## 기존 비용과 변경 범위
 

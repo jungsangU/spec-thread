@@ -1,6 +1,6 @@
 # 병렬 개발·Core 동시성 구현 검증
 
-2026-11-27 · 설계 2.0 · Core 0.6.0 · [명세](../design/parallel-development.md) · [실측 원자료](parallel-development-measurements.json)
+2026-11-27 · 설계 2.0 · Core 0.6.0 · [명세](../../docs/design/parallel-development.md) · [실측 원자료](parallel-development-measurements.json)
 
 ## 판정
 

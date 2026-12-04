@@ -1,6 +1,6 @@
 # SpecThread Monitor
 
-설계 3.0 · 사용자 승인 2026-11-23. 선택 설치 모듈은 지정한 프로젝트를 읽어 화면을 제공한다. [사전 검토와 사용자 제공 시각 레퍼런스](../validation/monitor-design-review.md)
+설계 3.0 · 사용자 승인 2026-11-23. 선택 설치 모듈은 지정한 프로젝트를 읽어 화면을 제공한다. [사전 검토와 사용자 제공 시각 레퍼런스](../../tests/reports/monitor-design-review.md)
 
 ## 요구사항과 경계
 
@@ -77,7 +77,7 @@ Monitor 배포는 Core와 별도다. 0.1.0은 Core 0.5.0을 사용한다. Baseli
 
 ## 인수 확인
 
-[검증 대응표](../validation/monitor-design-review.md)에서 실제 검증 결과와 후속 PoC를 확인한다.
+[검증 대응표](../../tests/reports/monitor-design-review.md)에서 실제 검증 결과와 후속 PoC를 확인한다.
 
 ## 위험도 기반 개발 기록 표시
 

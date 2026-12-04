@@ -1,6 +1,6 @@
 # 대화형 질문·단계 연결 검증
 
-2026-11-23 · 설계 1.0 · Core 0.4.0 배포 후보. [대화 UX 원본](../design/conversation-flow.md)의 구현·배포와 기존 Gate 보존을 확인한다.
+2026-11-23 · 설계 1.0 · Core 0.4.0 배포 후보. [대화 UX 원본](../../docs/design/conversation-flow.md)의 구현·배포와 기존 Gate 보존을 확인한다.
 
 ## 반영 범위
 

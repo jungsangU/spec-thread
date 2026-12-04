@@ -6,13 +6,13 @@
 
 | 정책 | 기존 상태 | 이번 설계·구현 |
 | --- | --- | --- |
-| 11 테스트 수준 | 기존 Gate가 실제 argv·결과·시간·증거를 관리. 최소 충분 테스트 방식은 미상세 | [검증](../design/06-verification.md): L1 in-process/L2 실제 의존/L3 live/L4 E2E. 위험·분석 깊이와 독립, 필요 이유·운영 안전·자기 프로세스 정리. 공통 develop Skill에 반영 |
+| 11 테스트 수준 | 기존 Gate가 실제 argv·결과·시간·증거를 관리. 최소 충분 테스트 방식은 미상세 | [검증](../../docs/design/06-verification.md): L1 in-process/L2 실제 의존/L3 live/L4 E2E. 위험·분석 깊이와 독립, 필요 이유·운영 안전·자기 프로세스 정리. 공통 develop Skill에 반영 |
 | 12 테스트 코드 | 기존 검사 재사용은 구현, 변경 유형별 검증 공백 기준 부족 | 신규·확장·결함·리팩터링·API·데이터·문구별 재사용/회귀 기준. 프로젝트 TDD·강도 유지, 자동화 우선·실행 불가 이유 기록 |
-| 13 분석 범위 | 기존 전파·중단·Source Map 활용 구현 | [영향 분석](../design/05-impact-analysis.md): 대상 L1→직접 L2→간접 L3→전체 L4, 문서별 관련 부분·공통 제약 및 명시적 종료. Core 전체 구조 검사는 유지 |
-| 14 변경분 정합성 | 기존 소견·Gate/증거 사용 가능 | [검증](../design/06-verification.md): 필요한 관계 선택, 영향받은 미수정 계약·호환·소비자·사용자 변경 구분, 필요한 전체 범위 확장 |
-| 15 문서 최소화 | records.py의 같은 바이트 쓰기 생략과 선택 갱신 구현 | [산출물](../design/01-artifact-model.md): 문서별 정보 변화 조건·No Extra Report·원형/식별자 보존. 공식 필수 쓰기는 유지 |
-| 16 사실 재사용 | Work Item·findings·Evidence·현재 Gate Fingerprint 구현 | [영향 분석](../design/05-impact-analysis.md): 같은 요청의 사실 재사용, 변화별 재분석·재개/컨텍스트 유실 기준. 분석 캐시·중간 파일 없음 |
-| 17 공식 호출 | 기존 최소 단계·official_step·유효 결과 계약 구현 | [공식 연동](../design/spec-kit-integration.md): 유형별 필요 검토, 실제 호출 시 전체 필수 범위·원형 유지. Analyze/Converge 목적·중복 분석 구분 |
+| 13 분석 범위 | 기존 전파·중단·Source Map 활용 구현 | [영향 분석](../../docs/design/05-impact-analysis.md): 대상 L1→직접 L2→간접 L3→전체 L4, 문서별 관련 부분·공통 제약 및 명시적 종료. Core 전체 구조 검사는 유지 |
+| 14 변경분 정합성 | 기존 소견·Gate/증거 사용 가능 | [검증](../../docs/design/06-verification.md): 필요한 관계 선택, 영향받은 미수정 계약·호환·소비자·사용자 변경 구분, 필요한 전체 범위 확장 |
+| 15 문서 최소화 | records.py의 같은 바이트 쓰기 생략과 선택 갱신 구현 | [산출물](../../docs/design/01-artifact-model.md): 문서별 정보 변화 조건·No Extra Report·원형/식별자 보존. 공식 필수 쓰기는 유지 |
+| 16 사실 재사용 | Work Item·findings·Evidence·현재 Gate Fingerprint 구현 | [영향 분석](../../docs/design/05-impact-analysis.md): 같은 요청의 사실 재사용, 변화별 재분석·재개/컨텍스트 유실 기준. 분석 캐시·중간 파일 없음 |
+| 17 공식 호출 | 기존 최소 단계·official_step·유효 결과 계약 구현 | [공식 연동](../../docs/design/spec-kit-integration.md): 유형별 필요 검토, 실제 호출 시 전체 필수 범위·원형 유지. Analyze/Converge 목적·중복 분석 구분 |
 
 정책 11~17의 선택은 Skill 의미 판단이다. Core는 이를 소스 의미 분석 로직이나 테스트 수준 영구 필드로 구현하지 않는다. 새 Baseline·스키마·명령·문서 인덱스·컨텍스트 엔진·검증 엔진은 없다. 필요한 Core 변경은 공통 Skill 변경을 정확히 설치하는 버전·알려진 번들 해시·누적 0.5.0→0.5.1 경로뿐이다.
 

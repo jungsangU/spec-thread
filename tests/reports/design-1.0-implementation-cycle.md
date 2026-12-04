@@ -1,6 +1,6 @@
 # 설계 1.0 구현·재대조 반복 결과
 
-2026-11-23 · 설계 1.0 유지(사용자 선택) · Core 0.4.0. [구현 반복 절차](../design/implementation-standard.md)를 이번 변경에 적용한 실행 기록이다. [이전 Core 0.3.0 검토](design-1.0-implementation-review.md)는 구현 전 기록으로 보존한다.
+2026-11-23 · 설계 1.0 유지(사용자 선택) · Core 0.4.0. [구현 반복 절차](../../docs/design/implementation-standard.md)를 이번 변경에 적용한 실행 기록이다. [이전 Core 0.3.0 검토](design-1.0-implementation-review.md)는 구현 전 기록으로 보존한다.
 
 ## 이번 범위와 반복
 
@@ -15,15 +15,15 @@
 
 | 설계 원본 | 구현과 실행 연결 | 검증 근거·판정 |
 | --- | --- | --- |
-| [제품 구현 반복](../design/implementation-standard.md) | AGENTS 필수 지침, README·가이드·기능 목록 연결, CI 문서 예시 실행 | 이번 1~4 반복과 본 대응표. 절차 반영 완료 |
-| [수동 Sync](../design/reconciliation.md)의 비교 기준·승인 고정 | reconciliation.prepare, cli reconcile preview/confirm | 입력·변경안·보존 자료·Git HEAD commit 이동·공식 문서 추가 후 이전 승인 차단. 미리보기 무쓰기 통과 |
+| [제품 구현 반복](../../docs/design/implementation-standard.md) | AGENTS 필수 지침, README·가이드·기능 목록 연결, CI 문서 예시 실행 | 이번 1~4 반복과 본 대응표. 절차 반영 완료 |
+| [수동 Sync](../../docs/design/reconciliation.md)의 비교 기준·승인 고정 | reconciliation.prepare, cli reconcile preview/confirm | 입력·변경안·보존 자료·Git HEAD commit 이동·공식 문서 추가 후 이전 승인 차단. 미리보기 무쓰기 통과 |
 | Sync 범위와 실제 적용 | 승인된 공식 Markdown·허용 Baseline만 writes, 적용 전 snapshot 재계산 | 앱·경로 탈출·Work Item 이력 직접 쓰기·핵심 UNKNOWN·검사 없는 계획 차단 통과 |
 | Sync 작업 이력·검증·실패 | reconciliation.apply → 기존 Work Item·Gate → gate-run/gate-refresh → complete | 자동 UUID/승인·base·입력 기록, 검증 전 완료 차단, 적용 실패 failed·부분 변경 보고·자동 원복 없음, 완료 후 수정 거부 통과 |
-| [선택적 재검증](../design/06-verification.md) | revalidation.prepare/refresh → 기존 Gate 실행기 | 변하지 않은 최신 유효 PASS 재사용, STALE만 실행, 최신 FAIL을 과거 PASS로 대체하지 않음 통과 |
+| [선택적 재검증](../../docs/design/06-verification.md) | revalidation.prepare/refresh → 기존 Gate 실행기 | 변하지 않은 최신 유효 PASS 재사용, STALE만 실행, 최신 FAIL을 과거 PASS로 대체하지 않음 통과 |
 | 이름 변경 승인·이관 근거 | 동일 바이트 단일 후보, 새 revision·Source Map, reused_from | 미리보기 무쓰기, 후보 중복·삭제·승인 후 후보 추가 차단, 변경 Gate 재실행·그대로인 Gate 이력 이관과 원본 보존 통과 |
 | 검토·상태 경계 | review_required, 기존 stage 조건, editable Work Item 검사 | 실제 검토가 필요한 Gate는 BLOCKED, completed 재검증 기록 변경 차단 통과 |
-| [버전·설치](../design/version-sync.md) | 기존 누적 0.3.0→0.4.0, Skill 해시와 버전 일치 | Git HEAD의 실제 0.3.0 실행부·Skill을 설치 후 새 wheel로 승인 업그레이드. 앱·여섯 Baseline의 바이트 보존 및 version-check 통과 |
-| [데이터 계약](../design/01-artifact-model.md) | schema_version 1 유지, kind/reconciliation·reused_from 선택 필드 | 기존 37개 회귀 테스트 및 새 계약 테스트 통과. 이전 UUID·완료 이력 변환 없음 |
+| [버전·설치](../../docs/design/version-sync.md) | 기존 누적 0.3.0→0.4.0, Skill 해시와 버전 일치 | Git HEAD의 실제 0.3.0 실행부·Skill을 설치 후 새 wheel로 승인 업그레이드. 앱·여섯 Baseline의 바이트 보존 및 version-check 통과 |
+| [데이터 계약](../../docs/design/01-artifact-model.md) | schema_version 1 유지, kind/reconciliation·reused_from 선택 필드 | 기존 37개 회귀 테스트 및 새 계약 테스트 통과. 이전 UUID·완료 이력 변환 없음 |
 
 ## 실행 결과
 
