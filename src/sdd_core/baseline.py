@@ -50,11 +50,15 @@ def mapping(value, field):
     return value
 
 
-def read_records(root, filename, key):
+def read_records(root, filename, key, *, _readonly=False):
     path = project_path(root, f".specify/baseline/{filename}")
     try:
         from .records import read_document
-        data = read_document(root,filename)
+        if _readonly:
+            from .records import _read_value
+            data = _read_value(root,filename)
+        else:
+            data = read_document(root,filename)
         return [mapping(row, key) for row in sequence(data.get(key), key)]
     except (yaml.YAMLError, ValueError) as error:
         raise ValueError(f"{filename}: {error}") from error
@@ -161,7 +165,7 @@ def validate(root, *, legacy=False):
                 raise ValueError(f"아카이브 참조를 찾을 수 없습니다: {new}")
     features = read_records(root, "features.yaml", "features")
     sources = read_records(root, "source-map.yaml", "mappings")
-    work_items = read_records(root, "work-items.yaml", "work_items")
+    work_items = read_records(root, "work-items.yaml", "work_items", _readonly=True)
     feature_ids = record_ids(features)
     work_ids = record_ids(work_items)
     if feature_ids & work_ids:

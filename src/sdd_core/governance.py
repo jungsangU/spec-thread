@@ -7,7 +7,7 @@ from .baseline import mapping, validate_work_item, read_records
 from .evidence import content_hash, planned_inputs, verify_evidence, input_files, current_result, tracked_paths, environment_fingerprint
 from .records import read_document, write_document, staged_work
 from . import development, verification, workspaces
-from .gates import work_item, latest_revision, execute_gate, require_gates
+from .gates import work_item, work_item_read, latest_revision, execute_gate, require_gates
 from .version_sync import require_project
 
 ORDER=('discovery','specify','clarify','plan','tasks','checklist','implement','analyze','converge')
@@ -80,7 +80,7 @@ def respond(identifier, action, required=None, **extra):
 
 def semantic_request(root, identifier, action, payload, *, analysis=None, **extra):
     """Collect currently knowable semantic needs; never guess or persist answers."""
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     revisions=item.get('verification',{}).get('revisions',[])
     steps=item.get('verification',{}).get('steps',{})
     needs=[];changed=[]
@@ -116,7 +116,7 @@ def semantic_request(root, identifier, action, payload, *, analysis=None, **extr
 
 
 def signature(root, identifier, plan):
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     refs=set(plan['profile'].get('basis',[]))
     for row in plan.get('procedures',{}).values():refs.update(row.get('evidence',[]))
     paths=sorted({ref.partition('#')[0] for ref in refs})
@@ -126,7 +126,7 @@ def signature(root, identifier, plan):
 
 
 def prepared(root, identifier, token):
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     receipt=item.get('governance',{}).get('preparation',{})
     return (receipt.get('signature')==token and item.get('verification',{}).get('revisions') and
             receipt.get('profile')==item['verification']['revisions'][-1]['hash'] and
@@ -141,7 +141,7 @@ def scope_change(root, identifier, plan, confirm):
     features=plan['features']
     if not isinstance(features,list) or not features or any(not isinstance(value,str) for value in features):raise ValueError('Confirmed Feature UUIDs are required')
     if not isinstance(plan['reason'],str) or not plan['reason'].strip():raise ValueError('Actual scope reason is required')
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     if item.get('discovery_pending') and not item['declared_features']:
         workspaces.bind_discovery(root,identifier,features,plan['reason'])
         return respond(identifier,'semantic_assessment',['preparation.profile for confirmed Discovery scope'])
@@ -161,7 +161,7 @@ def ensure_policy(root, identifier, confirm=None):
     from .gates import prepare_gate_plan,register_gates
     from .office import active_role
     with staged_work(root) as state:
-        _,item=work_item(root,identifier)
+        _,item=work_item_read(root,identifier)
         profile=verification.profile_record(item)
         if verify_evidence(root,list(profile['basis']))!=profile['basis']:
             return respond(identifier,'semantic_assessment',['updated preparation.profile'],reason='Classification evidence changed; do not silently refresh approved meaning.')
@@ -185,7 +185,7 @@ def record_procedures(root, identifier, plans):
     with staged_work(root) as state:
         for name in ORDER:
             if name not in plans:continue
-            _,item=work_item(root,identifier);history=item.get('verification',{}).get('steps',{}).get(name,[])
+            _,item=work_item_read(root,identifier);history=item.get('verification',{}).get('steps',{}).get(name,[])
             previous=deepcopy(history[-1]) if history else None
             verification.record_step(root,identifier,name,mapping(plans[name],'procedure'))
             doc,item=work_item(root,identifier);history=item['verification']['steps'][name]
@@ -208,10 +208,10 @@ def observe_core(root, identifier, status, action, gate=None, phase=None):
 
 
 def stage(root, identifier, phase, reviews):
-    _,item=work_item(root,identifier);revision=latest_revision(root,item)
+    _,item=work_item_read(root,identifier);revision=latest_revision(root,item)
     for gate in revision['gates']:
         if not gate['required'] or not any(('develop','verify','complete').index(p)<=('develop','verify','complete').index(phase) for p in gate['required_for']):continue
-        _,item=work_item(root,identifier);runs=item.get('gate_results',{}).get(gate['id'],[])
+        _,item=work_item_read(root,identifier);runs=item.get('gate_results',{}).get(gate['id'],[])
         if current_result(root,runs[-1] if runs else None,{**gate,'revision':revision['hash']})=='PASS':continue
         if gate['kind']=='review':
             token=content_hash({'work':identifier,'definition':{**gate,'revision':revision['hash']},
@@ -261,7 +261,7 @@ def _run(root, identifier, payload, confirm=None):
     if 'resume' in payload and type(payload['resume']) is not bool:raise ValueError('resume must be boolean')
     if 'session' in payload and (not isinstance(payload['session'],str) or not payload['session'].strip()):raise ValueError('session must be the actual native session identifier')
     require_project(root)
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     if item['status']=='completed':return {'status':'completed','work_item':identifier,'next_action':'report'}
     if item['status']=='failed':return respond(identifier,'report_terminal_failure',constraints=['Retry requires a new related Work Item; failed never reopens.'])
     ref=workspaces.reference(root)
@@ -292,7 +292,7 @@ def _run(root, identifier, payload, confirm=None):
     if 'scope' in payload:
         scoped=scope_change(root,identifier,payload['scope'],confirm)
         if scoped:return scoped
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     if item.get('discovery_pending') and not item['declared_features']:
         return respond(identifier,'official_work',['Discovery READY and confirmed initial scope'],constraints=['No permanent provisional Feature UUID.'])
     require_project(root,scope=item['declared_features']+item['actual_features'])
@@ -350,7 +350,7 @@ def _run(root, identifier, payload, confirm=None):
                     result=development.prepare(root,identifier,plan,confirm=result['approval_hash'],delegated=True,receipt=token)
                 else:return respond(identifier,'user_approval',['actual approval of this exact preview'],approval=result)
         elif confirm is not None:raise ValueError('Preparation already applied; do not replay an approval token')
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     if not item.get('verification',{}).get('revisions'):
         return semantic_request(root,identifier,'semantic_assessment',payload,contract=describe()['input']['preparation'])
     policy_result=ensure_policy(root,identifier,confirm if 'preparation' not in payload else None)
@@ -366,7 +366,7 @@ def _run(root, identifier, payload, confirm=None):
     # Core owns order and execution; no lock is held while waiting for an agent or command.
     result=stage(root,identifier,'develop',reviews)
     if result:return result
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     if item['status'] in ('pending','suspended'):
         from .work_items import update
         update(root,identifier,'in_progress')
@@ -380,7 +380,7 @@ def _run(root, identifier, payload, confirm=None):
     for phase in ('verify','complete'):
         result=stage(root,identifier,phase,reviews)
         if result:return result
-    _,item=work_item(root,identifier)
+    _,item=work_item_read(root,identifier)
     completion={key:deepcopy(item[key]) for key in ('findings','development_context') if key in item}
     completion['actual_features']=item['actual_features']
     if 'completion_evidence' in item.get('governance',{}):completion['evidence']=item['governance']['completion_evidence']

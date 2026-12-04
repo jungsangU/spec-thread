@@ -113,8 +113,8 @@ def query(root, *, feature=None, work=None, history=False, document=None, sectio
             text='\n'.join(selected)
         return {'path':name,'text':text,'fingerprint':planned_inputs(root,[name])}
     if work:
-        from .gates import work_item
-        _,item=work_item(root,work)
+        from .gates import work_item_read
+        _,item=work_item_read(root,work)
         if history: return {'work_item':item}
         from .gates import latest_revision
         from .evidence import current_result

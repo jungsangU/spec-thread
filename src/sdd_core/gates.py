@@ -19,6 +19,16 @@ def work_item(root, identifier, *, editable=False):
     raise ValueError(f"Work Item이 없습니다: {identifier}")
 
 
+
+def work_item_read(root, identifier):
+    """Read-only lookup: no new index and no borrowed objects escape."""
+    from .records import _read_value
+    value=_read_value(root,'work-items.yaml')
+    for item in value['work_items']:
+        if item['id']==identifier:return None,deepcopy(item)
+    raise ValueError(f"Work Item이 없습니다: {identifier}")
+
+
 def definitions(root, plan, scope, *, allow_missing_evidence=False):
     gates = sequence(plan.get("gates"), "gates")
     if not gates or not any(mapping(gate, "gate").get("required") is True for gate in gates):

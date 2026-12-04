@@ -75,6 +75,8 @@ Core 중심 실행3.0의 책임은 [아키텍처](architecture.md), 일반 실�
 
 공통 대화 지침의 설치·무결성 확인과 실제 대화 검증의 한계는 [대화 UX 검증](../validation/conversation-flow-review.md)에 기록한다.
 
+읽기 전용 Core 처리의 복사 비용 절감은 [런타임](07-agent-runtime.md)의 현행 계약과 [측정·안전성 검증](../validation/read-copy-optimization-review.md)을 따른다.
+
 ## 문서와 HTML 갱신
 
 정책·계약 변경은 해당 주제 원본에 반영하고 관련 문서의 참조와 설명 자료만 맞춘다. 결정 변경은 DECISIONS, 남은 확인 상태는 OPEN-ISSUES에 반영한다. 같은 상세 명세를 가이드나 통합 진입점에 다시 싣지 않는다. 문서 정리만으로 설계 버전을 올리지 않는다.

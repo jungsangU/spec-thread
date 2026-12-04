@@ -112,19 +112,28 @@ def staged_work(root):
             if token is not None:_staged.reset(token)
 
 
-def read_document(root, name):
+def _read_value(root, name):
+    """Private borrowed value for read-only consumers; every call rereads bytes."""
     state = _staged.get()
     if state is not None and state['root']==root.resolve() and name=='work-items.yaml':
-        return Document(deepcopy(state['document']))
+        return state['document']
     path = project_path(root, f".specify/baseline/{name}")
     contents=path.read_bytes()
     cache=_read_cache.get()
-    if cache is None:return Document(mapping(yaml.load(contents.decode('utf-8'),Loader=BaselineLoader),name))
+    if cache is None:return mapping(yaml.load(contents.decode('utf-8'),Loader=BaselineLoader),name)
     key=(str(root.resolve()),name)
     cached=cache.get(key)
     if cached is None or cached[0]!=contents:
         cached=(contents,mapping(yaml.load(contents.decode('utf-8'),Loader=BaselineLoader),name));cache[key]=cached
-    return Document(deepcopy(cached[1]))
+    return cached[1]
+
+
+def read_document(root, name):
+    state = _staged.get()
+    if state is not None and state['root']==root.resolve() and name=='work-items.yaml':
+        return Document(deepcopy(state['document']))
+    value=_read_value(root,name)
+    return Document(value if _read_cache.get() is None else deepcopy(value))
 
 
 @metadata_transaction
